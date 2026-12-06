@@ -2470,25 +2470,23 @@ button:disabled:hover {
 }
 
 /* ---------- 数据来源与口径浮层弹窗 ---------- */
-.sources-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
+.sources-modal::backdrop {
   background: rgba(8, 14, 26, 0.56);
   backdrop-filter: blur(4px);
-  display: grid;
-  place-items: center;
-  padding: 20px;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .sources-modal {
-  width: min(640px, 100%);
+  width: min(640px, calc(100% - 40px));
   max-height: 82vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   border-radius: 16px;
   border: 1px solid var(--line);
   background: var(--bg-elevated);
+  color: var(--text);
   box-shadow: var(--shadow-pop);
   animation: panel-in var(--dur-fast) var(--ease);
 }
@@ -2501,7 +2499,7 @@ button:disabled:hover {
   margin-bottom: 12px;
 }
 
-.sources-modal-head h2 {
+.sources-modal-head h1 {
   margin: 0;
   font-size: 17px;
 }
@@ -3399,6 +3397,7 @@ button:disabled:hover {
 
   .result,
   .puzzle,
+  .bracket-vs,
   .play-hub,
   .play-game {
     scroll-margin-top: 170px;

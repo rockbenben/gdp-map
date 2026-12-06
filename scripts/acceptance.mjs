@@ -1511,12 +1511,29 @@ try {
   );
 
   // 来源浮层弹窗
-  await page.locator('.sources-trigger').click();
-  await page.waitForSelector('.sources-modal', { timeout: 5000 });
-  const modalVisible = await page.locator('.sources-modal').isVisible();
+  const sourcesTrigger = page.locator('.sources-trigger');
+  const sourcesModal = page.locator('.sources-modal');
+  await sourcesTrigger.focus();
+  await page.keyboard.press('Enter');
+  await sourcesModal.waitFor({ state: 'visible', timeout: 5000 });
+  const closeFocused = await sourcesModal.getByRole('button', { name: '关闭' }).evaluate((el) => el === document.activeElement);
+  await page.keyboard.press('Tab');
+  const linkFocused = await sourcesModal.evaluate((el) => el.contains(document.activeElement) && document.activeElement?.tagName === 'A');
+  let backgroundFocused = false;
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    backgroundFocused ||= await sourcesModal.evaluate((el) => document.activeElement !== document.body && !el.contains(document.activeElement));
+  }
+  check('打开数据来源时焦点进入弹窗，Tab 不会切到页面控件', closeFocused && linkFocused && !backgroundFocused);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
-  check('数据来源浮层可打开并按 Esc 关闭', modalVisible && (await page.locator('.sources-modal').count()) === 0);
+  await sourcesModal.waitFor({ state: 'hidden' });
+  check('按 Esc 关闭数据来源后焦点回到原按钮', await sourcesTrigger.evaluate((el) => el === document.activeElement));
+  const resultSources = page.locator('.meta-info-btn');
+  await resultSources.click();
+  await sourcesModal.waitFor({ state: 'visible' });
+  await page.mouse.click(12, 12);
+  await sourcesModal.waitFor({ state: 'hidden' });
+  check('从结果卡打开口径后，点外面关闭并归还焦点', await resultSources.evaluate((el) => el === document.activeElement));
 
   // 粤苏浙联手盲盒
   await page.locator('.discovery-row .chip', { hasText: '粤苏浙联手' }).click();
@@ -1531,6 +1548,56 @@ try {
   await page.locator('.bracket-pick-card .rival-btn').first().click();
   await page.waitForSelector('.target-compare', { timeout: 5000 });
   check('擂台单选时推荐对手并一键开打', rivalCount >= 3 && (await page.locator('.target-compare').isVisible()), `${rivalCount} 个对手`);
+
+  for (const [metric, label] of [['gdpPc', '人均 GDP'], ['density', 'GDP 密度']]) {
+    await page.goto(`${BASE}/?sel=CN-410000&view=bracket&m=${metric}`, { waitUntil: 'networkidle' });
+    const rival = page.locator('.rival-btn').first();
+    const rivalName = await rival.locator('.rival-name').innerText();
+    await rival.click();
+    await page.locator('.target-compare').waitFor({ state: 'visible' });
+    await page.reload({ waitUntil: 'networkidle' });
+    const opponent = await page.locator('.bracket-vs .tc-b').innerText();
+    const selected = new URL(page.url()).searchParams.get('sel');
+    check(`${label}可一键选对手，刷新后比分仍在，常规参照保持单选`, opponent === rivalName && selected === 'CN-410000', opponent);
+  }
+
+  for (const query of ['sel=CN-410000', 'mode=world-to-region&sel=JPN']) {
+    await page.goto(`${BASE}/?${query}`, { waitUntil: 'networkidle' });
+    const closestName = await page.locator('.result-single-row strong').innerText();
+    await page.locator('.pk-mini-btn').click();
+    const opponent = await page.locator('.bracket-vs .tc-b').innerText();
+    check('点单个最接近旁的 PK 会直接与该对象开打', opponent === closestName, opponent);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${BASE}/?sel=CN-410000`, { waitUntil: 'networkidle' });
+  await page.locator('.pk-mini-btn').click();
+  const mobilePk = await page.waitForFunction(() => {
+    const header = document.querySelector('.topbar')?.getBoundingClientRect();
+    const score = document.querySelector('.bracket-vs .tc-head')?.getBoundingClientRect();
+    return header && score && score.top >= header.bottom && score.bottom < window.innerHeight;
+  }, null, { timeout: 5000 }).then(() => true, () => false);
+  check('手机从结果卡点 PK 后，擂台两位选手出现在视口内', mobilePk);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto(`${BASE}/?sel=CN-410000`, { waitUntil: 'networkidle' });
+  const brazil = page.locator('.countries [data-id="BRA"]');
+  await brazil.hover();
+  const mapTooltip = page.locator('.map-tooltip');
+  await mapTooltip.waitFor({ state: 'visible' });
+  const beforeMove = await mapTooltip.evaluate((el) => el.style.transform);
+  await brazil.dispatchEvent('pointermove', { clientX: 200, clientY: 300 });
+  const afterMove = await mapTooltip.evaluate((el) => el.style.transform);
+  check('在同一国家内移动时，悬停提示跟手且仍对应同一国家', beforeMove !== afterMove && (await mapTooltip.innerText()).includes('巴西'));
+  await page.mouse.move(12, 12);
+  await mapTooltip.waitFor({ state: 'hidden' });
+
+  await page.goto(`${BASE}/?sel=CN-410000&view=square`, { waitUntil: 'networkidle' });
+  const usaCell = page.locator('.sq-cell > rect[aria-label^="美国 ·"]');
+  const usaShare = (await usaCell.getAttribute('aria-label')).split(' · ')[1];
+  await usaCell.hover();
+  const squareTooltip = await page.locator('.map-tooltip').innerText();
+  check('方形图的可见提示显示与方块一致的世界份额', squareTooltip.includes(`占世界总量 ${usaShare}`), squareTooltip);
 
   check('无运行时错误', errors.length === 0, errors.slice(0, 3).join(' | '));
 

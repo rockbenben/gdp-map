@@ -8,6 +8,8 @@ export interface AppState {
   mode: CompareMode;
   view: ViewMode;
   selected: string[];
+  /** 对阵选手与常规对照的选择分开记录。 */
+  bracketRival?: string;
   /** 对照策略 */
   strategy: MatchStrategy;
   /** 对比指标 */
@@ -68,6 +70,7 @@ function readState(): AppState {
   const resolvedMetric = metric && METRICS.includes(metric) ? metric : DEFAULTS.metric;
   const additive = METRIC_DEF[resolvedMetric].additive;
   const resolvedView = view && VIEWS.includes(view) ? view : DEFAULTS.view;
+  const bracketRival = resolvedView === 'bracket' ? p.get('rival') || (!additive ? selected[1] : undefined) : undefined;
   const challenge = p.get('challenge') === '1';
   const challengeScore = challenge ? clampScore(Number(p.get('score'))) : null;
   if (!additive) {
@@ -77,6 +80,7 @@ function readState(): AppState {
       mode: mode === 'world-to-region' ? 'world-to-region' : 'region-to-world',
       view: resolvedView,
       selected,
+      bracketRival,
       strategy: 'nearest',
       metric: resolvedMetric,
       ignoreMicro: readIgnoreMicro(p),
@@ -90,6 +94,7 @@ function readState(): AppState {
     mode: mode === 'world-to-region' ? 'world-to-region' : 'region-to-world',
     view: resolvedView,
     selected,
+    bracketRival,
     // URL 里给了指标但没给对照方式时，跟随该指标的默认口径
     strategy:
       strategy && STRATEGIES.includes(strategy)
@@ -115,6 +120,7 @@ function buildQuery(state: AppState): string {
   if (state.mode !== DEFAULTS.mode) p.set('mode', state.mode);
   if (state.view !== DEFAULTS.view) p.set('view', state.view);
   if (state.selected.length) p.set('sel', state.selected.join(','));
+  if (state.view === 'bracket' && state.bracketRival) p.set('rival', state.bracketRival);
   if (state.strategy !== DEFAULTS.strategy) p.set('st', state.strategy);
   if (state.metric !== DEFAULTS.metric) p.set('m', state.metric);
   if (state.ignoreMicro !== DEFAULTS.ignoreMicro) p.set('micro', state.ignoreMicro ? '1' : '0');

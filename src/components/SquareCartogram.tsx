@@ -13,6 +13,7 @@ export interface SquareItem {
 
 interface Props {
   items: SquareItem[];
+  total: number;
   width?: number;
   height?: number;
   onSelect?: (id: string) => void;
@@ -39,6 +40,7 @@ function shade(hex: string, k: number): string {
 
 export function SquareCartogram({
   items,
+  total,
   width = 1100,
   height = 620,
   onSelect,
@@ -76,7 +78,6 @@ export function SquareCartogram({
     return leaves.sort((a, b) => a.x + a.y - (b.x + b.y));
   }, [items, width, height]);
 
-  const total = useMemo(() => items.reduce((s, i) => s + Math.max(0, i.value), 0), [items]);
   const maxValue = useMemo(() => Math.max(...items.map((i) => i.value), 1), [items]);
 
   return (

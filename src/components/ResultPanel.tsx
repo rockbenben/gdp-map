@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { formatPercent } from '../lib/format';
 import { relativeError, STRATEGY_LABEL } from '../lib/match';
 import type { MatchResult, MatchStrategy } from '../lib/match';
@@ -64,7 +64,7 @@ interface Props {
   /** 单个最接近处直接跳转擂台 PK */
   onQuickPkClosest?: () => void;
   /** 打开详细统计口径弹窗 */
-  onOpenSources?: () => void;
+  onOpenSources?: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 export function ResultPanel({
@@ -189,7 +189,7 @@ export function ResultPanel({
             {poolNote ? `｜${poolNote}` : ''}
           </p>
           {onOpenSources ? (
-            <button type="button" className="link-btn meta-info-btn" onClick={onOpenSources}>
+            <button type="button" className="link-btn meta-info-btn" onClick={onOpenSources} aria-haspopup="dialog" aria-controls="sources-dialog">
               口径ⓘ
             </button>
           ) : null}

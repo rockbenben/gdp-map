@@ -63,9 +63,20 @@ export function WorldMap({
 }: Props) {
   const { path, graticule } = useMemo(() => createWorldPath(width, height), [width, height]);
   const palette = getMapPalette(theme);
+  const countryPaths = useMemo(
+    () => geo.features.map((feature) => ({ feature, d: path(feature as never) ?? '' })),
+    [geo.features, path]
+  );
 
   const highlightMap = useMemo(() => new Map(highlights.map((h) => [h.id, h])), [highlights]);
   const subMap = useMemo(() => new Map(subHighlights.map((h) => [h.id, h])), [subHighlights]);
+  const subdivisionPaths = useMemo(
+    () => (subdivisions?.features ?? [])
+      // 南海诸岛走小图；欧洲 NUTS-1 和日本都道府县只在高亮时画。
+      .filter((f) => !f.properties.isSouthSea && (!f.properties.drawOnlyWhenHighlighted || subMap.has(String(f.id))))
+      .map((feature) => ({ feature, d: path(feature as never) ?? '' })),
+    [subdivisions, subMap, path]
+  );
   const sourceMap = useMemo(() => new Map(sources.map((h) => [h.id, h])), [sources]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -136,11 +147,10 @@ export function WorldMap({
       </g>
 
       <g className="countries">
-        {geo.features.map((f: GeoFeature) => {
+        {countryPaths.map(({ feature: f, d }) => {
           const id = String(f.id);
           const h = highlightMap.get(id);
           const s = sourceMap.get(id);
-          const d = path(f as never) ?? '';
           // 参照物可以有两个（两个地方对比），颜色由上层给，不能写死一种
           const fill = h ? colorFor(h) : s ? (s.color ?? palette.source) : palette.land;
           const isDim = (highlights.length > 0 || sources.length > 0) && !h && !s;
@@ -178,18 +188,14 @@ export function WorldMap({
 
       {subdivisions ? (
         <g className="subdivisions">
-          {subdivisions.features.map((f: GeoFeature) => {
-            if (f.properties.isSouthSea) return null; // 南海诸岛走右下角小图
+          {subdivisionPaths.map(({ feature: f, d }) => {
             const fid = String(f.id);
             const h = subMap.get(fid);
-            // 欧洲 NUTS-1 与日本都道府县：数量多，只在被高亮时才画，
-            // 否则一百多个区一起描边会把欧洲糊成一片灰
-            if (!h && f.properties.drawOnlyWhenHighlighted) return null;
             const isHovered = hoveredId === fid || (h?.id != null && hoveredId === h.id);
             return (
               <path
                 key={fid}
-                d={path(f as never) ?? ''}
+                d={d}
                 fill={h ? (h.color ?? colorFor(h)) : 'none'}
                 fillOpacity={h ? 0.95 : 0}
                 stroke={isHovered ? palette.text : h ? 'rgba(255,255,255,0.75)' : palette.subdivisionStroke}

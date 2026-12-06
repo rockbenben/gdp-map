@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { geoPath } from 'd3-geo';
 import { CommandBar } from './components/CommandBar';
 import type { DiscoveryPreset } from './components/CommandBar';
@@ -103,6 +104,11 @@ function GitHubMark() {
 const nextPaint = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
+function pressedOutsideDialog(event: ReactPointerEvent<HTMLDialogElement>) {
+  const { top, right, bottom, left } = event.currentTarget.getBoundingClientRect();
+  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
+
 /** 拼图最多能选几个国家 */
 const PUZZLE_MAX = 3;
 
@@ -192,6 +198,10 @@ export default function App() {
     if (initial.selected.length) return initial.selected;
     return initial.mode === 'world-to-region' ? ['USA'] : ['CN-440000'];
   });
+  const [bracketRival, setBracketRival] = useState(() => initial.bracketRival && initial.selected[0]
+    ? { sourceId: initial.selected[0], id: initial.bracketRival }
+    : null);
+  const bracketRivalId = bracketRival && bracketRival.sourceId === selected[0] ? bracketRival.id : undefined;
   const [metric, setMetric] = useState<MetricId>(initial.metric);
   const [strategy, setStrategy] = useState<MatchStrategy>(initial.strategy);
   const [ignoreMicro, setIgnoreMicro] = useState(initial.ignoreMicro);
@@ -217,15 +227,12 @@ export default function App() {
   } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const sourcesDialogRef = useRef<HTMLDialogElement>(null);
+  const sourcesBackdropPress = useRef(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [tooltipPos, setTooltipPos] = useState<{
-    id: string;
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-  } | null>(null);
+  const [tooltipId, setTooltipId] = useState<string | null>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const stageHoverId = useRef<string | null>(null);
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const palette = getThemePalette(theme);
   const [progress, setProgress] = useState<PlayProgress>(() => loadProgress());
@@ -252,16 +259,15 @@ export default function App() {
   }, [view]);
 
   /**
-   * 浮层（分享菜单 / 地区选择器 / 口径来源弹窗）：点外面或按 Esc 收起。
+   * 分享菜单和地区选择器：点外面或按 Esc 收起。
    * ⚠️ 捕获阶段关闭时必须放行 `<a>`（导出会创建临时 `<a download>` 并 `.click()`）。
    */
   useEffect(() => {
-    if (!shareOpen && !pickerOpen && !sourcesOpen) return;
+    if (!shareOpen && !pickerOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShareOpen(false);
         setPickerOpen(false);
-        setSourcesOpen(false);
       }
     };
     const onClick = (e: MouseEvent) => {
@@ -287,7 +293,12 @@ export default function App() {
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('click', onClick, true);
     };
-  }, [shareOpen, pickerOpen, sourcesOpen]);
+  }, [shareOpen, pickerOpen]);
+
+  const openSources = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus({ preventScroll: true });
+    sourcesDialogRef.current?.showModal();
+  };
   /** 用户是否已经动过选择（用于区分「第一次点击」和「继续多选」） */
   const touchedRef = useRef(false);
   /**
@@ -400,12 +411,12 @@ export default function App() {
       // 同上
     }
   };
-  /** 宽屏与否仅作参考；数据来源统一收进浮层，释放地图高度 */
   useEffect(() => {
     // 切换视图时收起浮层选择器与悬停提示
     setPickerOpen(false);
+    stageHoverId.current = null;
     setHoveredId(null);
-    setTooltipPos(null);
+    setTooltipId(null);
   }, [view]);
 
   /**
@@ -617,6 +628,10 @@ export default function App() {
     const picked = selected.map((id) => sourcePool.find((r) => r.id === id)).filter(Boolean) as Region[];
     return additive ? picked : picked.slice(0, 1);
   }, [selected, sourcePool, additive]);
+  const bracketSource = sourceSelected[0];
+  const bracketOpponent = bracketRivalId && bracketRivalId !== bracketSource?.id
+    ? regionById.get(bracketRivalId) ?? countryById.get(bracketRivalId)
+    : undefined;
 
   // 选过的参照物自动进经济护照
   useEffect(() => {
@@ -680,7 +695,8 @@ export default function App() {
       const fallback = Number(dataset?.meta.defaultYear ?? yearToText);
       return playableYears.includes(fallback) ? [fallback] : [playableYears[playableYears.length - 1]];
     }
-    const sets = sourceSelected.map((r) => new Set(r.years));
+    const targets = view === 'bracket' && bracketOpponent ? [sourceSelected[0], bracketOpponent] : sourceSelected;
+    const sets = targets.map((r) => new Set(r.years));
     // 年份清单是 GDP 口径；换成人口/人均/密度时，那一年可能没有这个指标的值。
     // 用完整序列再验一遍，避免「年份能选、结论是 0」。
     const hasMetric = (id: string, y: number) => {
@@ -689,7 +705,7 @@ export default function App() {
       return metricValue(toRegion(o, String(y)), metric) > 0;
     };
     const years = playableYears.filter(
-      (y) => sets.every((s) => s.has(String(y))) && sourceSelected.every((r) => hasMetric(r.id, y))
+      (y) => sets.every((s) => s.has(String(y))) && targets.every((r) => hasMetric(r.id, y))
     );
     if (isRegionMode) return years;
     // 世界 → 地方：对照池是省/州，池子里得有人有那一年的数据，
@@ -698,6 +714,8 @@ export default function App() {
   }, [
     playableYears,
     sourceSelected,
+    view,
+    bracketOpponent,
     isRegionMode,
     regionPoolSize,
     objectById,
@@ -1021,6 +1039,7 @@ export default function App() {
       mode,
       view,
       selected,
+      bracketRival: bracketRivalId,
       metric,
       strategy: effectiveStrategy,
       ignoreMicro,
@@ -1031,6 +1050,7 @@ export default function App() {
     mode,
     view,
     selected,
+    bracketRivalId,
     metric,
     effectiveStrategy,
     ignoreMicro,
@@ -1377,6 +1397,9 @@ export default function App() {
       />
     );
   }, [sourceSelected, metricDef, metric]);
+  const bracketComparison = bracketSource && bracketOpponent ? (
+    <TargetComparison a={bracketSource} b={bracketOpponent} current={metricDef} values={metricValue} />
+  ) : comparison;
 
   /** 排名卡：省/州问「假如它是一个国家」，国家侧直接写世界名次 */
   const counterfactual = useMemo(() => {
@@ -1619,7 +1642,12 @@ export default function App() {
     setMetric(next);
     setStrategy(METRIC_DEFAULT_STRATEGY[next]);
     // 换成不可叠加的指标时，多选只剩第一个（状态也要真的收掉，否则列表里还亮着两个）
-    if (!METRICS[next].additive) setSelected((prev) => prev.slice(0, 1));
+    if (!METRICS[next].additive) {
+      if (view === 'bracket' && !bracketOpponent && sourceSelected.length === 2) {
+        setBracketRival({ sourceId: sourceSelected[0].id, id: sourceSelected[1].id });
+      }
+      setSelected((prev) => prev.slice(0, 1));
+    }
   };
 
   /**
@@ -1634,10 +1662,10 @@ export default function App() {
    * 滚结论卡会把面板整个推出视口——实测面板落在 y = -133..72，
    * 全被顶栏盖住。用户点完「玩一局」只看到一张空地图，会以为页面坏了。
    */
-  const revealResult = (what: 'result' | 'puzzle' = 'result') => {
+  const revealResult = (what: 'result' | 'puzzle' | 'bracket-vs' = 'result') => {
     requestAnimationFrame(() => {
-      const el = document.querySelector(what === 'puzzle' ? '.puzzle' : '.result');
-      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const el = document.querySelector(`.${what}`);
+      el?.scrollIntoView({ behavior: motionOn ? 'smooth' : 'instant', block: 'nearest' });
     });
   };
 
@@ -1837,8 +1865,6 @@ export default function App() {
    * 顺带解决一个问题：参照的国家若是微型经济体（冰岛这类），
    * 套了开关它就不在图上，图注说「高亮的是参照的那个国家」就会落空。
    */
-  const squareItems = allCountries;
-
   /**
    * 方形图上高亮谁。
    *
@@ -1852,6 +1878,18 @@ export default function App() {
     const ref = sourceSelected[0]?.id;
     return new Set(ref ? [ref] : []);
   }, [isRegionMode, highlightedIds, sourceSelected]);
+  const squareItems = useMemo(
+    () => view === 'square'
+      ? allCountries.map((c) => ({
+          id: c.id,
+          zh: c.zh,
+          value: metricValue(c, metric),
+          matched: squareMatched.has(c.id)
+        }))
+      : [],
+    [view, allCountries, metric, squareMatched]
+  );
+  const squareTotal = useMemo(() => squareItems.reduce((sum, item) => sum + Math.max(0, item.value), 0), [squareItems]);
 
   /**
    * 排行的池子：国家与省/州放在一起。
@@ -2088,7 +2126,10 @@ export default function App() {
 
   const handleCopyLink = () => {
     setToast('正在复制链接…');
-    copyText(shareUrl({ mode, view, selected, metric, strategy: effectiveStrategy, ignoreMicro, worldYear: urlYear, variant: variantIndex })).then(
+    copyText(shareUrl({
+      mode, view, selected, bracketRival: bracketRivalId, metric, strategy: effectiveStrategy,
+      ignoreMicro, worldYear: urlYear, variant: variantIndex
+    })).then(
       (ok) => setToast(ok ? '链接已复制到剪贴板' : '复制失败，请手动复制地址栏'),
       () => setToast('复制失败，请手动复制地址栏')
     );
@@ -2387,26 +2428,25 @@ export default function App() {
 
   /** 地图/地球/方形图悬停跟手 Tooltip 处理 */
   const handleStageHover = useCallback((id: string | null, clientX?: number, clientY?: number) => {
-    setHoveredId(id);
-    if (!id || clientX == null || clientY == null) {
-      setTooltipPos(null);
-      return;
+    if (stageHoverId.current !== id) {
+      stageHoverId.current = id;
+      setHoveredId(id);
+      setTooltipId(id);
     }
-    const holder = document.querySelector<HTMLElement>('.stage-inner .map-holder, .stage-inner .globe-wrap');
-    if (!holder) return;
-    const rect = holder.getBoundingClientRect();
-    setTooltipPos({
-      id,
-      x: clientX - rect.left,
-      y: clientY - rect.top,
-      w: rect.width,
-      h: rect.height
-    });
+    const tooltip = tooltipRef.current;
+    if (!id || clientX == null || clientY == null || !tooltip?.parentElement) return;
+    const rect = tooltip.parentElement.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const offsetX = x > rect.width * 0.68 ? 'calc(-100% - 14px)' : '14px';
+    const offsetY = y > rect.height * 0.72 ? 'calc(-100% - 12px)' : '12px';
+    // 跟手定位只移动提示框，悬停对象变了才重渲染地图与结果清单。
+    tooltip.style.transform = `translate(${x}px, ${y}px) translate(${offsetX}, ${offsetY})`;
   }, []);
 
   const tooltipData = useMemo<TooltipData | null>(() => {
-    if (!tooltipPos) return null;
-    const { id, x, y, w, h } = tooltipPos;
+    const id = tooltipId;
+    if (!id) return null;
     const activeMetric = puzzle ? puzzle.metric : metric;
     const activeDef = METRICS[activeMetric];
 
@@ -2415,14 +2455,9 @@ export default function App() {
     if (src && !puzzle) {
       const val = metricValue(src, activeMetric);
       return {
-        id,
         name: src.zh,
         roleLabel: '参照地区',
-        valueText: val > 0 ? activeDef.format(val) : undefined,
-        x,
-        y,
-        containerW: w,
-        containerH: h
+        valueText: val > 0 ? activeDef.format(val) : undefined
       };
     }
 
@@ -2433,15 +2468,10 @@ export default function App() {
       const val = metricValue(c, puzzle.metric);
       const picked = puzzle.picked.includes(id);
       return {
-        id,
         name: c.zh,
         roleLabel: picked ? '已选（点击取消）' : '点击加入拼图',
         valueText: val > 0 ? activeDef.format(val) : '暂无数据',
-        shareText: val > 0 && puzzle.target > 0 ? `占目标 ${((val / puzzle.target) * 100).toFixed(1)}%` : undefined,
-        x,
-        y,
-        containerW: w,
-        containerH: h
+        shareText: val > 0 && puzzle.target > 0 ? `占目标 ${((val / puzzle.target) * 100).toFixed(1)}%` : undefined
       };
     }
 
@@ -2452,16 +2482,11 @@ export default function App() {
     if (matchedIdx >= 0 && match) {
       const item = match.items[matchedIdx];
       return {
-        id,
         name: item.zh,
         roleLabel: `等价第 ${matchedIdx + 1}/${match.count}`,
         valueText: activeDef.format(item.value),
         shareText: target > 0 ? `占目标 ${((item.value / target) * 100).toFixed(1)}%` : undefined,
-        hintText: isRegionMode && view === 'map' ? '点击可反查该国对应的省/州' : undefined,
-        x,
-        y,
-        containerW: w,
-        containerH: h
+        hintText: isRegionMode && view === 'map' ? '点击可反查该国对应的省/州' : undefined
       };
     }
 
@@ -2470,32 +2495,22 @@ export default function App() {
     if (country) {
       const val = metricValue(country, activeMetric);
       return {
-        id,
         name: country.zh,
         roleLabel: isRegionMode && view === 'map' ? '点击反查' : undefined,
-        valueText: val > 0 ? activeDef.format(val) : undefined,
-        x,
-        y,
-        containerW: w,
-        containerH: h
+        valueText: val > 0 ? activeDef.format(val) : undefined
       };
     }
     const region = regions.find((r) => r.id === id || r.geometryId === id);
     if (region) {
       const val = metricValue(region, activeMetric);
       return {
-        id,
         name: region.zh,
-        valueText: val > 0 ? activeDef.format(val) : undefined,
-        x,
-        y,
-        containerW: w,
-        containerH: h
+        valueText: val > 0 ? activeDef.format(val) : undefined
       };
     }
     return null;
   }, [
-    tooltipPos,
+    tooltipId,
     puzzle,
     metric,
     sourceSelected,
@@ -2509,11 +2524,15 @@ export default function App() {
     regions,
     view
   ]);
+  const squareHoveredItem = squareItems.find((item) => item.id === tooltipId);
+  const squareShareText = squareHoveredItem && squareTotal > 0
+    ? `${additive ? '占世界总量' : '占方形图'} ${((squareHoveredItem.value / squareTotal) * 100).toFixed(2)}%`
+    : undefined;
 
-  /** 擂台 0 门槛开打：当只选了 1 个地方时，推荐 4 个一键对手 */
+  /** 推荐与当前参照物同池的对手。 */
   const bracketRivals = useMemo(() => {
-    if (view !== 'bracket' || sourceSelected.length >= 2 || !sourceSelected[0]) return [];
-    const cur = sourceSelected[0];
+    if (view !== 'bracket' || bracketComparison || !bracketSource) return [];
+    const cur = bracketSource;
     const curVal = metricValue(cur, metric);
     const pool = sourcePool.filter((r) => r.id !== cur.id && metricValue(r, metric) > 0);
     if (!pool.length) return [];
@@ -2550,27 +2569,28 @@ export default function App() {
     }
 
     return out;
-  }, [view, sourceSelected, sourcePool, metric, isRegionMode]);
+  }, [view, bracketComparison, bracketSource, sourcePool, metric, isRegionMode]);
+
+  const selectBracketRival = (id: string) => {
+    if (!bracketSource || bracketSource.id === id) return;
+    touchedRef.current = true;
+    setBracketRival({ sourceId: bracketSource.id, id });
+  };
 
   const pickRandomBracketRival = () => {
-    const cur = sourceSelected[0];
+    const cur = bracketSource;
     if (!cur) return;
     const pool = sourcePool.filter((r) => r.id !== cur.id && metricValue(r, metric) > 0);
     if (!pool.length) return;
     const rival = pool[Math.floor(Math.random() * pool.length)];
-    touchedRef.current = true;
-    setSelected([cur.id, rival.id]);
+    selectBracketRival(rival.id);
   };
 
-  /** 单个最接近处直接跳到擂台 PK（仅在同池对照或世界→地方时可比，地方→世界也可以把该国切过去或提示） */
-  const quickPkClosest = useMemo(() => {
-    if (!closest || !sourceSelected.length || sourceSelected.length >= 2) return undefined;
-    // 当前选了省/州时，从同池中找最接近的省/州作为默认对手；或点击「PK」切到擂台选对手
-    return () => {
-      setView('bracket');
-      setToast(`进入擂台：为 ${sourceSelected[0].zh} 选一个对手开打`);
-    };
-  }, [closest, sourceSelected]);
+  const quickPkClosest = !puzzle && closest && sourceSelected.length === 1 ? () => {
+    selectBracketRival(closest.id);
+    setView('bracket');
+    revealResult('bracket-vs');
+  } : undefined;
 
   /** 探索盲盒快捷按钮（放到指挥条第二行；直接构造避免闭包抓到未加载前的旧数据） */
   const isYsz =
@@ -2578,11 +2598,9 @@ export default function App() {
     metric === 'gdp' &&
     selected.length === 3 &&
     ['CN-440000', 'CN-320000', 'CN-330000'].every((id) => selected.includes(id));
-  const isGdVsCa =
-    view === 'bracket' &&
-    selected.length === 2 &&
-    selected.includes('CN-440000') &&
-    selected.includes('US-06');
+  const bracketPair = bracketOpponent ? [bracketSource.id, bracketOpponent.id] : selected;
+  const isGdVsCa = view === 'bracket' && bracketPair.length === 2 &&
+    bracketPair.includes('CN-440000') && bracketPair.includes('US-06');
 
   const discoveryPresets: DiscoveryPreset[] = [
     {
@@ -2615,6 +2633,7 @@ export default function App() {
         setMode('region-to-world');
         setMetric('gdp');
         setSelected(['CN-440000', 'US-06']);
+        setBracketRival(null);
         setView('bracket');
         touchedRef.current = true;
       }
@@ -2934,19 +2953,15 @@ export default function App() {
             ) : view === 'square' ? (
               <div className="map-holder">
                 <SquareCartogram
-                  items={squareItems.map((c) => ({
-                    id: c.id,
-                    zh: c.zh,
-                    value: metricValue(c, metric),
-                    matched: squareMatched.has(c.id)
-                  }))}
+                  items={squareItems}
+                  total={squareTotal}
                   onSelect={handleMapClick}
                   labelFor={(id) => countryById.get(id)?.zh ?? id}
                   theme={theme}
                   hoveredId={hoveredId}
                   onHover={handleStageHover}
                 />
-                <MapTooltip data={tooltipData} />
+                <MapTooltip ref={tooltipRef} data={tooltipData} chartShareText={squareShareText} />
                 <p className="view-caption">
                   {isRegionMode
                     ? `世界按「${metricDef.label}」重画：每块的大小就是它的份额，高亮的是这次对照出来的对象。`
@@ -2957,13 +2972,16 @@ export default function App() {
               <div className="map-holder bracket-holder">
                 <div className="bracket-row">
                   <div className="bracket-vs">
-                    {comparison ? (
+                    {bracketComparison ? (
                       <>
                         <div className="bracket-vs-actions">
                           <button
                             type="button"
                             className="chip ghost"
-                            onClick={() => setSelected((prev) => prev.slice(0, 1))}
+                            onClick={() => {
+                              setBracketRival(null);
+                              setSelected((prev) => prev.slice(0, 1));
+                            }}
                           >
                             换个对手
                           </button>
@@ -2971,7 +2989,7 @@ export default function App() {
                             🎲 随机换对手
                           </button>
                         </div>
-                        {comparison}
+                        {bracketComparison}
                       </>
                     ) : (
                       <section className="bracket-pick-card">
@@ -2985,11 +3003,7 @@ export default function App() {
                               key={item.region.id}
                               type="button"
                               className="rival-btn"
-                              onClick={() => {
-                                if (!sourceSelected[0]) return;
-                                touchedRef.current = true;
-                                setSelected([sourceSelected[0].id, item.region.id]);
-                              }}
+                              onClick={() => selectBracketRival(item.region.id)}
                             >
                               <span className="rival-tag">{item.tag}</span>
                               <strong className="rival-name">{item.region.zh}</strong>
@@ -3018,12 +3032,16 @@ export default function App() {
                           value: metricValue(r, metric),
                           text: metricDef.short(metricValue(r, metric))
                         }))}
-                      highlightIds={selected}
+                      highlightIds={bracketPair}
                       theme={theme}
                       onSelect={(id) => {
-                        setSelected((prev) =>
-                          prev.length === 1 && prev[0] !== id ? [prev[0], id] : [id]
-                        );
+                        if (!bracketComparison && bracketSource && bracketSource.id !== id) {
+                          selectBracketRival(id);
+                          return;
+                        }
+                        setMode('region-to-world');
+                        setSelected([id]);
+                        setBracketRival(null);
                         touchedRef.current = true;
                       }}
                     />
@@ -3067,7 +3085,7 @@ export default function App() {
                         ) : null
                       }
                     />
-                    <MapTooltip data={tooltipData} />
+                    <MapTooltip ref={tooltipRef} data={tooltipData} />
                   </div>
                 ) : (
                   <div className="loading">加载地图…</div>
@@ -3099,7 +3117,7 @@ export default function App() {
                     }
                     onSelect={handleMapClick}
                   />
-                  <MapTooltip data={tooltipData} />
+                  <MapTooltip ref={tooltipRef} data={tooltipData} />
                 </div>
               ) : (
                 <div className="loading">加载地图…</div>
@@ -3128,7 +3146,7 @@ export default function App() {
                     }
                   }}
                 />
-                <MapTooltip data={tooltipData} />
+                <MapTooltip ref={tooltipRef} data={tooltipData} />
               </div>
             ) : (
               <div className="loading">加载地球…</div>
@@ -3184,8 +3202,9 @@ export default function App() {
               <button
                 type="button"
                 className="sources-trigger"
-                onClick={() => setSourcesOpen(true)}
-                aria-expanded={sourcesOpen}
+                onClick={openSources}
+                aria-haspopup="dialog"
+                aria-controls="sources-dialog"
               >
                 ⓘ 数据来源与口径
               </button>
@@ -3447,7 +3466,7 @@ export default function App() {
                 hoveredId={hoveredId}
                 onHoverItem={setHoveredId}
                 onQuickPkClosest={quickPkClosest}
-                onOpenSources={() => setSourcesOpen(true)}
+                onOpenSources={openSources}
               />
             ) : (
               <section className="result placeholder">
@@ -3474,80 +3493,80 @@ export default function App() {
         )}
       </div>
 
-      {sourcesOpen && dataset ? (
-        <div
-          className="sources-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="数据来源与统计口径"
-          onClick={() => setSourcesOpen(false)}
+      {dataset ? (
+        <dialog
+          id="sources-dialog"
+          className="sources-modal"
+          ref={sourcesDialogRef}
+          aria-labelledby="sources-dialog-title"
+          closedby="any"
+          onPointerDown={(event) => {
+            sourcesBackdropPress.current = !('closedBy' in HTMLDialogElement.prototype) && pressedOutsideDialog(event);
+          }}
+          onPointerUp={(event) => {
+            if (sourcesBackdropPress.current && pressedOutsideDialog(event)) event.currentTarget.close();
+            sourcesBackdropPress.current = false;
+          }}
         >
-          <div className="sources-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="sources-modal-head">
-              <h2>数据来源与统计口径</h2>
-              <button
-                type="button"
-                className="chip ghost"
-                onClick={() => setSourcesOpen(false)}
-                aria-label="关闭"
-              >
-                关闭
-              </button>
-            </div>
-            <div className="sources-modal-body">
-              <p className="sources">
-                {dataset.meta.coverage ? (
-                  <>
-                    <strong>年份覆盖：</strong>国家 {dataset.meta.coverage.countries}｜中国省级{' '}
-                    {dataset.meta.coverage.chinaProvinces}
-                    {dataset.meta.coverage.hkMacaoTaiwan
-                      ? `｜港澳台 ${dataset.meta.coverage.hkMacaoTaiwan}`
-                      : ''}
-                    ｜美国各州 {dataset.meta.coverage.usStates}
-                    ｜欧洲 NUTS-1 {dataset.meta.coverage.euNuts}｜日本都道府县{' '}
-                    {dataset.meta.coverage.japanPrefectures}
-                  </>
-                ) : null}
-              </p>
-              <p className="sources">
-                <strong>国家数据：</strong>
-                {dataset.meta.countrySource}（1990 年起为 IMF WEO，{yearToText} 年为预测值；1960–1989 为世界银行口径）。
-              </p>
-              <p className="sources">
-                <strong>中国省级：</strong>
-                {dataset.meta.provinceSource}
-                {dataset.meta.provinceSourceUrl ? (
-                  <>
-                    {' '}
-                    <a href={dataset.meta.provinceSourceUrl} target="_blank" rel="noreferrer">
-                      官方原表
-                    </a>
-                  </>
-                ) : null}
-                。早期数据来自各版年鉴，经济普查修订会让相邻年份出现口径断点（如北京 2000→2001）。
-              </p>
-              {dataset.meta.usStateSource ? (
-                <p className="sources">
-                  <strong>美国各州：</strong>
-                  {dataset.meta.usStateSource}
-                </p>
-              ) : null}
-              {dataset.meta.extraRegionSource ? (
-                <p className="sources">
-                  <strong>欧洲与日本：</strong>
-                  {dataset.meta.extraRegionSource}
-                </p>
-              ) : null}
-              <p className="sources">{dataset.meta.note}</p>
-              <p className="sources">
-                <strong>开源代码与数据管线：</strong>
-                <a href={REPO_URL} target="_blank" rel="noreferrer">
-                  github.com/rockbenben/gdp-map
-                </a>
-              </p>
-            </div>
+          <div className="sources-modal-head">
+            <h1 id="sources-dialog-title">数据来源与统计口径</h1>
+            <form method="dialog">
+              <button className="chip ghost">关闭</button>
+            </form>
           </div>
-        </div>
+          <div className="sources-modal-body">
+            <p className="sources">
+              {dataset.meta.coverage ? (
+                <>
+                  <strong>年份覆盖：</strong>国家 {dataset.meta.coverage.countries}｜中国省级{' '}
+                  {dataset.meta.coverage.chinaProvinces}
+                  {dataset.meta.coverage.hkMacaoTaiwan
+                    ? `｜港澳台 ${dataset.meta.coverage.hkMacaoTaiwan}`
+                    : ''}
+                  ｜美国各州 {dataset.meta.coverage.usStates}
+                  ｜欧洲 NUTS-1 {dataset.meta.coverage.euNuts}｜日本都道府县{' '}
+                  {dataset.meta.coverage.japanPrefectures}
+                </>
+              ) : null}
+            </p>
+            <p className="sources">
+              <strong>国家数据：</strong>
+              {dataset.meta.countrySource}（1990 年起为 IMF WEO，{yearToText} 年为预测值；1960–1989 为世界银行口径）。
+            </p>
+            <p className="sources">
+              <strong>中国省级：</strong>
+              {dataset.meta.provinceSource}
+              {dataset.meta.provinceSourceUrl ? (
+                <>
+                  {' '}
+                  <a href={dataset.meta.provinceSourceUrl} target="_blank" rel="noreferrer">
+                    官方原表
+                  </a>
+                </>
+              ) : null}
+              。早期数据来自各版年鉴，经济普查修订会让相邻年份出现口径断点（如北京 2000→2001）。
+            </p>
+            {dataset.meta.usStateSource ? (
+              <p className="sources">
+                <strong>美国各州：</strong>
+                {dataset.meta.usStateSource}
+              </p>
+            ) : null}
+            {dataset.meta.extraRegionSource ? (
+              <p className="sources">
+                <strong>欧洲与日本：</strong>
+                {dataset.meta.extraRegionSource}
+              </p>
+            ) : null}
+            <p className="sources">{dataset.meta.note}</p>
+            <p className="sources">
+              <strong>开源代码与数据管线：</strong>
+              <a href={REPO_URL} target="_blank" rel="noreferrer">
+                github.com/rockbenben/gdp-map
+              </a>
+            </p>
+          </div>
+        </dialog>
       ) : null}
 
       {motionHint ? (
