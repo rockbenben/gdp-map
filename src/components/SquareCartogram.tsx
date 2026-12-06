@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { hierarchy, treemap, treemapSquarify } from 'd3-hierarchy';
-import { mixColor, PALETTE } from '../lib/geo';
+import { getMapPalette, mixColor } from '../lib/geo';
+import type { Theme } from '../lib/theme';
 
 export interface SquareItem {
   id: string;
@@ -16,6 +17,9 @@ interface Props {
   height?: number;
   onSelect?: (id: string) => void;
   labelFor?: (id: string) => string;
+  theme?: Theme;
+  hoveredId?: string | null;
+  onHover?: (id: string | null, clientX?: number, clientY?: number) => void;
 }
 
 /**
@@ -33,7 +37,17 @@ function shade(hex: string, k: number): string {
   return `rgb(${ch[0]},${ch[1]},${ch[2]})`;
 }
 
-export function SquareCartogram({ items, width = 1100, height = 620, onSelect, labelFor }: Props) {
+export function SquareCartogram({
+  items,
+  width = 1100,
+  height = 620,
+  onSelect,
+  labelFor,
+  theme = 'light',
+  hoveredId = null,
+  onHover
+}: Props) {
+  const palette = getMapPalette(theme);
   // 立体：地面格子是原来的 treemap（面积 = 份额，一点没变），
   // 从地面往上立起方块，高度跟数值走——大块既占地大也高。
   // 投影是斜的：往右上方退，所以能看到左边和下边两个侧面。
@@ -72,13 +86,17 @@ export function SquareCartogram({ items, width = 1100, height = 620, onSelect, l
       role="img"
       aria-label="方形图"
       preserveAspectRatio="xMidYMid meet"
+      onPointerLeave={() => onHover?.(null)}
     >
       {cells.map((c) => {
         const share = c.value / total;
         const t = 1 - Math.sqrt(c.value / maxValue);
-        const fill = c.matched ? mixColor(PALETTE.matchedLow, PALETTE.matchedHigh, t) : mixColor('#3b4e79', '#23314e', t);
+        const fill = c.matched
+          ? mixColor(palette.matchedLow, palette.matchedHigh, t)
+          : mixColor(palette.squareUnmatchedStart, palette.squareUnmatchedEnd, t);
         const label = labelFor ? labelFor(c.id) : c.zh;
         const showLabel = c.w > 46 && c.h > 22;
+        const isHovered = hoveredId === c.id;
         // 方块高度：跟数值走，但用平方根压一下，不然最大的那块会把别的全挡住
         const H = 8 + Math.sqrt(c.value / maxValue) * 46;
         const dx = H * 0.42; // 往右退
@@ -91,18 +109,20 @@ export function SquareCartogram({ items, width = 1100, height = 620, onSelect, l
           // 而不是啪地重排一次。标签也跟着 <g> 一起走，不会和格子脱节。
           <g
             key={c.id}
-            className="sq-cell"
+            className={`sq-cell${isHovered ? ' is-hovered' : ''}`}
             onClick={() => onSelect?.(c.id)}
+            onPointerMove={onHover ? (e) => onHover(c.id, e.clientX, e.clientY) : undefined}
+            onPointerLeave={onHover ? () => onHover(null) : undefined}
             style={{ transform: `translate(${c.x}px, ${c.y}px)` }}
           >
             {/* 地面：方块立起来之前的 footprint，面积=份额就看它 */}
-            {solid ? <rect x={0} y={0} width={c.w} height={c.h} fill="#080d1a" opacity={0.9} /> : null}
+            {solid ? <rect x={0} y={0} width={c.w} height={c.h} fill={palette.squareFootprint} opacity={0.9} /> : null}
             {/* 左侧面（背光，压暗） */}
             {solid ? (
               <polygon
                 points={`0,0 ${dx},${-dy} ${dx},${c.h - dy} 0,${c.h}`}
-                fill={shade(fill, -0.55)}
-                stroke="rgba(6,10,20,0.65)"
+                fill={shade(fill, theme === 'light' ? -0.35 : -0.55)}
+                stroke={palette.squareBorder}
                 strokeWidth={0.6}
               />
             ) : null}
@@ -110,8 +130,8 @@ export function SquareCartogram({ items, width = 1100, height = 620, onSelect, l
             {solid ? (
               <polygon
                 points={`0,${c.h} ${dx},${c.h - dy} ${c.w + dx},${c.h - dy} ${c.w},${c.h}`}
-                fill={shade(fill, -0.68)}
-                stroke="rgba(6,10,20,0.65)"
+                fill={shade(fill, theme === 'light' ? -0.48 : -0.68)}
+                stroke={palette.squareBorder}
                 strokeWidth={0.6}
               />
             ) : null}
@@ -122,17 +142,16 @@ export function SquareCartogram({ items, width = 1100, height = 620, onSelect, l
               width={c.w}
               height={c.h}
               fill={fill}
-              stroke={c.matched ? 'rgba(255,255,255,0.6)' : 'rgba(10,16,30,0.75)'}
-              strokeWidth={c.matched ? 1.2 : 0.7}
+              stroke={isHovered ? palette.text : c.matched ? 'rgba(255,255,255,0.65)' : palette.squareBorder}
+              strokeWidth={isHovered ? 1.8 : c.matched ? 1.2 : 0.7}
+              aria-label={`${label} · ${(share * 100).toFixed(2)}%`}
               style={{ cursor: onSelect ? 'pointer' : 'default' }}
-            >
-              <title>{`${label} · ${(share * 100).toFixed(2)}%`}</title>
-            </rect>
+            />
             {/* 顶面受光的那条边：一条亮线，立体感就出来了 */}
             {solid ? (
               <path
                 d={`M${dx},${-dy} L${dx + c.w},${-dy}`}
-                stroke="rgba(255,255,255,0.22)"
+                stroke="rgba(255,255,255,0.28)"
                 strokeWidth={1.1}
                 fill="none"
               />
@@ -143,7 +162,7 @@ export function SquareCartogram({ items, width = 1100, height = 620, onSelect, l
                 y={-dy}
                 textAnchor="middle"
                 className="sq-label"
-                fill={c.matched ? '#12182a' : '#a9b7d6'}
+                fill={c.matched ? palette.squareTextMatched : palette.squareTextUnmatched}
                 style={{ transform: `translate(${c.w / 2}px, ${c.h / 2 + 4}px)` }}
               >
                 {label.length > 6 ? `${label.slice(0, 6)}…` : label}

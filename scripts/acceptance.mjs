@@ -110,10 +110,25 @@ async function settleHeadline(timeout = 4000) {
   return last.replace(/\s+/g, ' ');
 }
 
+async function openPicker() {
+  if ((await page.locator('.picker-popover').count()) === 0) {
+    await page.locator('.picker-trigger').click();
+    await page.waitForSelector('.picker-popover .picker-item', { timeout: 15000 });
+  }
+}
+
+async function closePicker() {
+  if ((await page.locator('.picker-popover').count()) > 0) {
+    await page.locator('.picker-done-btn').click().catch(() => page.keyboard.press('Escape'));
+    await page.waitForTimeout(150);
+  }
+}
+
 try {
   // 1. 首屏 + 数据加载
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.picker-item', { timeout: 20000 });
+  await page.waitForSelector('.result-headline h1', { timeout: 20000 });
+  await openPicker();
   const groups = await page.locator('.picker-group-title').allInnerTexts();
   check('地区池按国家分组', groups.length >= 2, groups.join(' / '));
   const mapPaths = await page.locator('.map-holder svg .countries path').count();
@@ -121,9 +136,6 @@ try {
   const subPaths = await page.locator('.map-holder svg .subdivisions path').count();
   check('世界地图带省/州细分层', subPaths > 80, `${subPaths} 条边界`);
 
-  // 路径里不能出现 NaN：d3-geo 遇到退化/越界的坐标会写出 "MNaN,NaN..."，
-  // 那种路径不报错、只是整块画不出来（AGENTS.md 里踩过：按 4 元组取包围盒中心）。
-  // 所以这里不靠「有没有抛异常」，直接扫 d 属性。
   const badPaths = await page.evaluate(() => {
     const bad = [];
     for (const p of document.querySelectorAll('svg path')) {
@@ -136,17 +148,15 @@ try {
 
   // 2. 选一个省 → 出结果
   await page.locator('.picker-item', { hasText: '河南省' }).first().click();
+  await closePicker();
   await page.waitForSelector('.result-headline h1', { timeout: 8000 });
   const headline = await settleHeadline();
   check('选择地区后给出等价国家数', /≈\s*\d+\s*个国家/.test(headline), headline);
 
-  // 结论里的件数是单独一个元素（.count），换指标时它会从旧值滚到新值——
-  // 这条守着「数字可被单独驱动」这个前提。
-  // ⚠️ 只在「凑出多个」的口径下成立：最像的一个那种结论里根本没有件数。
   const countEl = page.locator('.result-headline h1 .count');
   check('结论里的数字单独成元素', (await countEl.count()) === 1);
 
-  // 2.1 地图上方那句「人话」图注：数字是结论，图注是这句话的意思
+  // 2.1 地图上方那句「人话」图注
   const caption = (await page.locator('.stage-caption p').innerText()).replace(/\s+/g, ' ');
   check(
     '地图上方有人话图注',
@@ -154,27 +164,39 @@ try {
     caption
   );
 
-  // 2.2 结论优先：结果卡排在指标面板前面（先看答案，再看调它的工具）
-  const order = await page.evaluate(() => {
-    const y = (sel) => {
+  // 2.2 首屏直达：结论与高频指挥条同时落在第一屏
+  const firstScreen = await page.evaluate(() => {
+    const top = (sel) => {
       const el = document.querySelector(sel);
-      return el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : Infinity;
+      return el ? Math.round(el.getBoundingClientRect().top) : Infinity;
     };
-    return { result: y('.result'), metric: y('.strategy') };
+    return {
+      result: top('.result-headline h1'),
+      trigger: top('.picker-trigger'),
+      metric: top('.metric-options')
+    };
   });
-  check('结论排在工具前面', order.result < order.metric, `结论 ${order.result}px · 指标 ${order.metric}px`);
+  check(
+    '首屏同时可见结论与高频操作区',
+    firstScreen.result < 900 && firstScreen.trigger < 900 && firstScreen.metric < 900,
+    JSON.stringify(firstScreen)
+  );
 
   // 3. URL 同步
   await page.waitForTimeout(300);
   check('选择状态写入 URL', (await page.url()).includes('sel=CN-410000'), await page.url());
 
-  // 3.1 点已经激活的模式按钮，不该把题换成别的省
-  await page.locator('.segmented button', { hasText: '地方 → 世界' }).click();
-  await page.waitForTimeout(500);
-  const sameModeHeadline = await settleHeadline();
-  check('点已激活的模式按钮不会换题', /河南省/.test(sameModeHeadline), sameModeHeadline);
+  // 3.1 方向反转按钮来回切，保留同一省
+  await page.locator('.mode-swap-btn').click();
+  await page.waitForTimeout(400);
+  const toCountry = await settleHeadline();
+  await page.locator('.mode-swap-btn').click();
+  await page.waitForTimeout(400);
+  const backProvince = await settleHeadline();
+  check('方向反转来回切不丢题目', /中国/.test(toCountry) && /河南省/.test(backProvince), `${toCountry} → ${backProvince}`);
 
   // 4. 拼音搜索 + 美国州
+  await openPicker();
   await page.locator('.search').fill('texas');
   await page.waitForTimeout(250);
   const tx = await page.locator('.picker-item').allInnerTexts();
@@ -183,6 +205,7 @@ try {
   await page.waitForTimeout(200);
   check('拼音搜索可用', (await page.locator('.picker-item').count()) === 1);
   await page.locator('.search').fill('');
+  await closePicker();
 
   // 5. 对照方式（每项直接写出结果）
   const choiceCount = await page.locator('.choice').count();
@@ -250,11 +273,13 @@ try {
   check('人均下只留一个口径', (await page.locator('.choice').count()) === 1);
 
   // 人均不可叠加：再选一个地方应该替换，而不是累加
+  await openPicker();
   const pcCount1 = await page.locator('.picker-item.active').count();
   await page.locator('.picker-item', { hasText: '广东省' }).first().click();
   await page.waitForTimeout(300);
   const pcActive = await page.locator('.picker-item.active').allInnerTexts();
   check('人均下只能选一个地方', pcCount1 === 1 && pcActive.length === 1, pcActive.join('、'));
+  await closePicker();
   const pcSel = new URL(await page.url()).searchParams.get('sel');
   check('人均下 URL 只保留一个选择', (pcSel ?? '').split(',').filter(Boolean).length === 1, pcSel ?? '');
   const pcSum = await page.locator('.result-sub').innerText();
@@ -353,7 +378,7 @@ try {
   const cnRange = await page.locator('.year-slider').getAttribute('min');
   const cnMax = await page.locator('.year-slider').getAttribute('max');
   check('中国省级的年份控件覆盖它自己的全部年份', cnRange === '2000' && cnMax === '2024', `${cnRange}–${cnMax}`);
-  const cnHint = (await page.locator('.year-panel .picker-hint').first().innerText()).replace(/\s+/g, ' ');
+  const cnHint = (await page.locator('.timeline-dock .picker-hint').first().innerText()).replace(/\s+/g, ' ');
   check('说清楚年份为什么从 2000 年起', /河南省的数据是\s*2000–2024/.test(cnHint), cnHint.slice(0, 70));
   // 拨到 2010 年：目标的大小得跟着变（河南 2010 年 ≈ 3,400 亿美元，2024 年 ≈ 8,800 亿美元）
   const gdpCn2024 = (await page.locator('.result-sub').innerText()).replace(/\s+/g, ' ');
@@ -371,7 +396,7 @@ try {
   const jpMin = await page.locator('.year-slider').getAttribute('min');
   const jpMax = await page.locator('.year-slider').getAttribute('max');
   check('只有一年数据的地区，年份控件就只剩那一年', jpMin === '2023' && jpMax === '2023', `${jpMin}–${jpMax}`);
-  const jpHint = (await page.locator('.year-panel .picker-hint').first().innerText()).replace(/\s+/g, ' ');
+  const jpHint = (await page.locator('.timeline-dock .picker-hint').first().innerText()).replace(/\s+/g, ' ');
   check('说清楚为什么只有一年', /只有 2023 年的数据/.test(jpHint), jpHint.slice(0, 60));
   check('只有一年数据时不说「往前拨」', !/往前拨/.test(jpHint), jpHint.slice(0, 80));
   check('只有一年数据时，播放按钮不可点', await page.locator('.play-btn').isDisabled());
@@ -381,7 +406,7 @@ try {
   await page.waitForSelector('.result-headline h1', { timeout: 15000 });
   await page.waitForTimeout(600);
   const areaHeadlineFixed = await settleHeadline();
-  const areaHint = await page.locator('.year-panel .picker-hint').first().innerText();
+  const areaHint = await page.locator('.timeline-dock .picker-hint').first().innerText();
   const areaMin = await page.locator('.year-slider').getAttribute('min');
   const areaMax = await page.locator('.year-slider').getAttribute('max');
   check('面积口径不把年份写进结论', !/2000/.test(areaHeadlineFixed), areaHeadlineFixed);
@@ -417,12 +442,14 @@ try {
   await page.goto(`${BASE}/?mode=world-to-region`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.result-headline h1', { timeout: 15000 });
   await page.waitForTimeout(600);
+  await openPicker();
   const countrySearchPlaceholder = await page.locator('.picker .search').getAttribute('placeholder');
   check(
     '选国家时搜索框举国家的例子',
     /美国/.test(countrySearchPlaceholder ?? '') && !/广东/.test(countrySearchPlaceholder ?? ''),
     countrySearchPlaceholder ?? ''
   );
+  await closePicker();
 
   // 反向模式只能选一个国家，不能提示用户「多选几个地区」
   await page.goto(`${BASE}/?mode=world-to-region&sel=JPN&st=nearest`, { waitUntil: 'networkidle' });
@@ -438,7 +465,9 @@ try {
   await page.goto(`${BASE}/?mode=world-to-region&sel=UVK&m=area`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
   const kosovoPlaceholder = (await page.locator('.result').innerText()).replace(/\s+/g, ' ');
+  await openPicker();
   const kosovoInPicker = (await page.locator('.picker').innerText()).includes('科索沃');
+  await closePicker();
   check(
     '没有当前指标数据的地方会说明原因',
     /科索沃.*没有面积数据/.test(kosovoPlaceholder) && !kosovoInPicker,
@@ -463,7 +492,7 @@ try {
   check('结论写明是哪一年', /2008/.test(headline2008), headline2008);
   const strategy2008 = await page.locator('.result-strategy').innerText();
   check('写明当年有多少个国家有数据', /有记录\s*\d+\s*个/.test(strategy2008), strategy2008);
-  await page.locator('.strategy').screenshot({ path: resolve(SHOTS, 'panel-year.png') });
+  await page.locator('.timeline-dock').screenshot({ path: resolve(SHOTS, 'panel-year.png') });
 
   // 10.6.1 播放：让年份自己走，结论跟着变
   //     （在有多年数据的地区上播：只有一年数据时播放本来就一步都走不了）
@@ -493,7 +522,7 @@ try {
   await page.waitForSelector('.result-headline h1', { timeout: 15000 });
   await page.waitForTimeout(800);
   const macaoYear = Number(await page.locator('.year-now').innerText());
-  const macaoHint = (await page.locator('.year-panel .picker-hint').first().innerText()).replace(/\s+/g, ' ');
+  const macaoHint = (await page.locator('.timeline-dock .picker-hint').first().innerText()).replace(/\s+/g, ' ');
   check('澳门 1990–2000 的空档不提供年份', macaoYear !== 1995, `${macaoYear} 年 · ${macaoHint.slice(0, 80)}`);
   check(
     '澳门年份提示写出缺口',
@@ -584,7 +613,7 @@ try {
   check('四项指标都给出名次', cfRows === 4, `${cfRows} 行`);
 
   // 10.8 拼图玩法
-  await page.locator('.chip', { hasText: '玩一局' }).click();
+  await page.locator('.discovery-row .chip', { hasText: '玩一局' }).click();
   await page.waitForSelector('.puzzle', { timeout: 10000 });
   const puzzleText = await page.locator('.puzzle').innerText();
   check('拼图给出目标', /凑一凑/.test(puzzleText), puzzleText.split('\n')[0]);
@@ -608,7 +637,7 @@ try {
   await page.goto(`${BASE}/?sel=CN-440000&view=rank`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.rank-row', { timeout: 15000 });
   await page.waitForTimeout(400);
-  await page.locator('.chip', { hasText: '玩一局' }).click();
+  await page.locator('.discovery-row .chip', { hasText: '玩一局' }).click();
   await page.waitForTimeout(800);
   const stageHasMap = await page.locator('.stage-inner .map-holder svg').count();
   check(
@@ -623,7 +652,7 @@ try {
   await page.waitForSelector('.result-headline h1', { timeout: 15000 });
   await page.waitForFunction(() => !document.querySelector('.year-slider')?.disabled, { timeout: 15000 });
   await page.waitForTimeout(400);
-  await page.locator('.chip', { hasText: '玩一局' }).click();
+  await page.locator('.discovery-row .chip', { hasText: '玩一局' }).click();
   await page.waitForTimeout(600);
   const puzzleMissing = (await page.locator('.puzzle').count()) === 0;
   const toastText = (await page.locator('.toast').innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -697,12 +726,14 @@ try {
 
   // 搜得到新地区
   await page.goto(`${BASE}/?sel=CN-410000`, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.picker-item', { timeout: 15000 });
+  await page.waitForSelector('.result-headline h1', { timeout: 15000 });
+  await openPicker();
   await page.locator('.search').fill('巴伐');
   await page.waitForTimeout(300);
   const bayernHit = await page.locator('.picker-item').allInnerTexts();
   check('搜得到欧洲 NUTS-1', bayernHit.some((t) => t.includes('巴伐利亚')), bayernHit.join(' | '));
   await page.locator('.search').fill('');
+  await closePicker();
   await page.waitForTimeout(200);
 
   // 11. 反向模式：国家 → 省/州
@@ -710,15 +741,15 @@ try {
   await page.waitForSelector('.result-headline h1', { timeout: 15000 });
   const headline2 = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
   check('反向模式给出等价省/州', /≈\s*\d+\s*个/.test(headline2), headline2);
-  const reverseHint = (await page.locator('.strategy .picker-hint').innerText()).replace(/\s+/g, ' ');
-  check('反向模式的提示说省/州，不再说「几个国家」', /省\/州/.test(reverseHint) && !/国家/.test(reverseHint), reverseHint);
   const reverseCf = (await page.locator('.counterfactual').innerText()).replace(/\s+/g, ' ');
   check(
     '反向模式的排名卡写世界名次，不说「假如它是一个国家」',
     /世界名次/.test(reverseCf) && !/假如/.test(reverseCf),
     reverseCf.slice(0, 90)
   );
+  await openPicker();
   const reversePickerHint = (await page.locator('.picker .picker-hint').first().innerText()).replace(/\s+/g, ' ');
+  await closePicker();
   check('反向模式说明省/州可以跨国混搭', /全世界|不限于本国/.test(reversePickerHint), reversePickerHint);
   const reverseCaption = (await page.locator('.stage-caption p').innerText()).replace(/\s+/g, ' ');
   check('反向模式图注说明省/州来自世界各地', /来自世界各地/.test(reverseCaption), reverseCaption.slice(0, 80));
@@ -728,15 +759,14 @@ try {
   // 11.1 换方向要保留上下文：选的是省就换成它所属的国家
   await page.goto(`${BASE}/?sel=CN-410000`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.result-headline h1', { timeout: 15000 });
-  await page.locator('.segmented button', { hasText: '世界 → 地方' }).first().click();
+  await page.locator('.mode-swap-btn').click();
   await page.waitForTimeout(600);
   const afterSwitch = await page.locator('.result-headline h1').innerText().catch(() => '');
   check('换方向不换题（省 → 它的国家）', /中国/.test(afterSwitch), afterSwitch);
-  await page.locator('.segmented button', { hasText: '地方 → 世界' }).first().click();
+  await page.locator('.mode-swap-btn').click();
   await page.waitForTimeout(600);
   const backSwitch = await page.locator('.result-headline h1').innerText().catch(() => '');
   check('换回来也是满的', /≈\s*\d+\s*个/.test(backSwitch), backSwitch);
-  // 来回切一圈，回来的应该是刚才那个省，而不是这个国家里最大的那个
   check('来回切方向还是同一个省', /河南省/.test(backSwitch), backSwitch);
 
   // 12. 几处曾经漏掉的坑（这七条当初都逃过了验收）
@@ -777,12 +807,14 @@ try {
 
   // 12.6 选择器要能搜到国名（搜「德国」要能搜到巴伐利亚）
   await page.goto(`${BASE}/?sel=CN-410000`, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.picker-item', { timeout: 15000 });
+  await page.waitForSelector('.result-headline h1', { timeout: 15000 });
+  await openPicker();
   await page.locator('.search').fill('德国');
   await page.waitForTimeout(300);
   const byCountry = await page.locator('.picker-item').allInnerTexts();
   check('搜国名能找到省/州', byCountry.length > 0, byCountry.map((t) => t.split('\n')[0]).slice(0, 4).join('、'));
   await page.locator('.search').fill('');
+  await closePicker();
 
   const seaBox = await page.locator('.sea-label').count();
   check('附南海诸岛小图', seaBox > 0, `${seaBox} 个标注`);
@@ -872,7 +904,7 @@ try {
       .map((n) => (n.textContent ?? '').trim());
     return {
       tick: h('.year-ticks button'),
-      chip: h('.quick-row .chip'),
+      chip: h('.discovery-row .chip'),
       clipped: clipped.slice(0, 3),
       clippedCount: clipped.length
     };
@@ -885,9 +917,11 @@ try {
   check('结果列表的长名字不被截断', mobileUI.clippedCount === 0, mobileUI.clipped.join('、') || '没有截断');
 
   // 17.1 换地方之后，结论要滚到眼前——不然用户以为点了没反应
+  await openPicker();
   await page.locator('.search').fill('云南');
   await page.waitForTimeout(400);
   await page.locator('.picker-item').first().click();
+  await closePicker();
   await page.waitForTimeout(1000);
   const resultInView = await page.evaluate(() => {
     const el = document.querySelector('.result');
@@ -898,7 +932,7 @@ try {
   check('换地方之后结论滚到眼前', resultInView);
 
   // 17.2 手机上拼图要点得中：地图只有 180px 高，国家小到 3px，改用清单点选
-  await page.locator('.chip', { hasText: '玩一局' }).click();
+  await page.locator('.discovery-row .chip', { hasText: '玩一局' }).click();
   await page.waitForSelector('.puzzle-pick .picker-item', { timeout: 10000 });
   await page.waitForTimeout(400);
   const pickRows = await page.locator('.puzzle-pick .picker-item').count();
@@ -1025,9 +1059,9 @@ try {
   await page.waitForTimeout(600);
   check('玩法大厅有四个入口', (await page.locator('.play-card').count()) === 4);
   check(
-    '玩视图侧栏只留指标',
-    (await page.locator('.play-sidebar .strategy').isVisible()) &&
-      !(await page.locator('.play-sidebar .result').isVisible())
+    '玩法大厅全屏展开（隐藏右侧侧栏，指标内嵌在卡片中）',
+    (await page.locator('.sidebar').count()) === 0 &&
+      (await page.locator('.play-card-metrics .chip').count()) === 6
   );
   const dailyCard = (await page.locator('.play-card.daily').innerText()).replace(/\s+/g, ' ');
   check(
@@ -1123,7 +1157,7 @@ try {
   await page.waitForTimeout(300);
 
   // 25.3.1 面积不随年份变：HL 的 2025 不能标预测
-  await page.locator('.metric-btn', { hasText: '面积' }).click();
+  await page.locator('.play-card-metrics .chip', { hasText: '面积' }).click();
   await page.waitForTimeout(300);
   await page.locator('.play-card', { hasText: 'Higher / Lower' }).locator('.primary-btn').click();
   await page.waitForSelector('.hl-card', { timeout: 10000 });
@@ -1131,7 +1165,7 @@ try {
   check('面积口径的末年不标预测', !/预测/.test(areaLastOption), areaLastOption);
   await page.locator('.play-game-head .chip', { hasText: '返回玩法' }).click();
   await page.waitForTimeout(300);
-  await page.locator('.metric-btn', { hasText: '总 GDP' }).click();
+  await page.locator('.play-card-metrics .chip', { hasText: '总 GDP' }).click();
   await page.waitForTimeout(300);
 
   // 25.4 盲猜轮廓：10 题一轮
@@ -1204,7 +1238,7 @@ try {
     .locator('.play-cards')
     .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   check('手机上玩法卡片单列', playCols === 1, `${playCols} 列`);
-  check('手机上能点到玩视图', await page.locator('.segmented button', { hasText: '玩' }).isVisible());
+  check('手机上能点到玩法入口', await page.locator('.play-entry-btn').isVisible());
 
   // 25.8.1 手机上点第四张卡进游戏，不能停在名单中间（标题/进度/分组要看得到）
   await page.locator('.play-card.passport-card .primary-btn').click();
@@ -1238,24 +1272,25 @@ try {
   });
   check('手机上从游戏返回大厅时回到大厅顶部', mobileHubTop.hubTop >= mobileHubTop.headerBottom, JSON.stringify(mobileHubTop));
 
-  // 25.9 新用户入口：选择器排在指标前，图注的「换个地方」真的把焦点送过去
+  // 25.9 新用户入口：地区选择器按钮在首屏可见，点击立即弹出并聚焦搜索框
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${BASE}/?sel=CN-440000`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.result-headline h1', { timeout: 20000 });
   await page.waitForTimeout(700);
-  const pickerTop = await page.locator('.picker').evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  const strategyTop = await page.locator('.strategy').evaluate((el) => Math.round(el.getBoundingClientRect().top));
-  check('首屏能看到选地方的入口，且排在指标前面', pickerTop < 900 && pickerTop < strategyTop, `选择器 ${pickerTop}px / 指标 ${strategyTop}px`);
+  const triggerTop = await page.locator('.picker-trigger').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const metricTop = await page.locator('.metric-options').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  check('首屏能看到选地方和切指标入口', triggerTop < 900 && metricTop < 900, `选择器 ${triggerTop}px / 指标 ${metricTop}px`);
 
   const focusHeadline = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
-  await page.locator('.stage-caption button', { hasText: '换个地方' }).click();
-  await page.waitForTimeout(700);
+  await page.locator('.picker-trigger').click();
+  await page.waitForTimeout(300);
   const focusedSearch = await page.evaluate(() => {
     const el = document.activeElement;
     return el instanceof HTMLInputElement && el.classList.contains('search');
   });
   const focusHeadlineAfter = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
-  check('图注「换个地方」只是把焦点送到搜索框，不偷偷换地方', focusedSearch && focusHeadline === focusHeadlineAfter, focusHeadlineAfter.slice(0, 50));
+  check('打开地区选择器只聚焦搜索框，不偷偷换地方', focusedSearch && focusHeadline === focusHeadlineAfter, focusHeadlineAfter.slice(0, 50));
+  await closePicker();
 
   const strategyText = (await page.locator('.result-strategy').innerText()).replace(/\s+/g, ' ');
   check(
@@ -1335,6 +1370,7 @@ try {
   await page.waitForTimeout(700);
 
   // 25.10 日本府县：默认 2024 年没有数据，不能显示成 0 亿
+  await openPicker();
   await page.locator('.picker .search').fill('岛根');
   await page.waitForTimeout(400);
   const jpItem = (await page.locator('.picker-item').first().innerText()).replace(/\s+/g, ' ');
@@ -1343,6 +1379,7 @@ try {
   await page.locator('.picker .link-btn', { hasText: '清空' }).click();
   await page.waitForTimeout(300);
   await page.locator('.picker-item', { hasText: '岛根县' }).first().click();
+  await closePicker();
   await page.waitForTimeout(1000);
   const jpYear = (await page.locator('.year-now').innerText()).trim();
   const jpHeadline = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
@@ -1352,23 +1389,19 @@ try {
   await page.goto(`${BASE}/?sel=CN-440000`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.result-headline h1', { timeout: 20000 });
   await page.waitForTimeout(700);
-  await page.locator('.quick-panel .chip', { hasText: '今日一地' }).click();
+  await page.locator('.discovery-row .chip', { hasText: '今日一地' }).click();
   await page.waitForTimeout(900);
   const quickHeadline = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
   const quickYear = (await page.locator('.year-now').innerText()).trim();
-  // 地图上当前选中的指标：「同一道题」不只看地区，还要看指标
   const quickMetric = (await page.locator('.metric-btn.active').innerText()).trim();
-  await page.locator('.segmented button', { hasText: '玩法' }).click();
+  await page.locator('.play-entry-btn').click();
   await page.waitForSelector('.play-hub', { timeout: 15000 });
   await page.waitForTimeout(500);
   const dailyQuestion = (await page.locator('.play-card.daily h3').innerText()).replace(/\s+/g, ' ');
   const dailySub = (await page.locator('.play-card.daily .play-card-sub').innerText()).replace(/\s+/g, ' ');
-  // 每日题是「地区 + 指标 + 年份」，标题形如「静冈县的面积」
   const dailyParts = dailyQuestion.match(/^(.+?)的(.+)$/);
   const dailyRegion = dailyParts?.[1] ?? '';
   const dailyMetric = dailyParts?.[2] ?? '';
-  // ⚠️ 年份只有「随年份变的指标」才有：面积不随年份变，卡片上就不写年份，
-  //    这时地图停在默认年，两边不能说成两个不同的年份。
   const dailyYear = /(\d{4})\s*年/.exec(dailySub)?.[1] ?? '';
   const sameYear = dailyYear ? quickYear === dailyYear : true;
   check(
@@ -1382,7 +1415,7 @@ try {
   await page.waitForSelector('.result-headline h1', { timeout: 20000 });
   await page.waitForTimeout(800);
   const beforePuzzle = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
-  await page.locator('.quick-panel .chip', { hasText: '玩一局' }).click();
+  await page.locator('.discovery-row .chip', { hasText: '玩一局' }).click();
   await page.waitForSelector('.puzzle', { timeout: 10000 });
   await page.locator('.puzzle .chip', { hasText: '换一题' }).click();
   await page.waitForTimeout(700);
@@ -1391,7 +1424,7 @@ try {
   const afterPuzzle = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
   check('普通拼图「结束」回到开玩前的地方，而不是停在随机题上', afterPuzzle === beforePuzzle && page.url().includes('sel=CN-410000'), `${afterPuzzle.slice(0, 50)}`);
 
-  await page.locator('.segmented button', { hasText: '玩法' }).click();
+  await page.locator('.play-entry-btn').click();
   await page.waitForSelector('.play-hub', { timeout: 15000 });
   await page.waitForTimeout(500);
   await page
@@ -1409,13 +1442,13 @@ try {
   const afterDaily = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
   check('每日挑战返回后不覆盖开玩前的对照', afterDaily === beforePuzzle, `${afterDaily.slice(0, 50)}`);
 
-  // 25.13 手机上「换个地方」不能把搜索框滚到吸顶栏底下
+  // 25.13 手机上打开地区选择器：搜索框落在吸顶栏下方
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${BASE}/?sel=CN-440000`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.result-headline h1', { timeout: 20000 });
   await page.waitForTimeout(700);
-  await page.locator('.stage-caption button', { hasText: '换个地方' }).click();
-  await page.waitForTimeout(900);
+  await page.locator('.picker-trigger').click();
+  await page.waitForTimeout(500);
   const mobileFocus = await page.evaluate(() => {
     const header = document.querySelector('.topbar')?.getBoundingClientRect();
     const search = document.querySelector('.picker .search')?.getBoundingClientRect();
@@ -1427,12 +1460,13 @@ try {
     };
   });
   check(
-    '手机上「换个地方」把搜索框送到吸顶栏下方',
+    '手机上地区选择器落在吸顶栏下方',
     mobileFocus.searchTop >= mobileFocus.headerBottom && mobileFocus.searchBottom <= mobileFocus.vh,
     JSON.stringify(mobileFocus)
   );
+  await closePicker();
 
-  // 25.14 点菜单外面只收起菜单，不能把这一下穿透给页面（实测会把河南换成巴拉圭）
+  // 25.14 点菜单外面只收起菜单，不能把这一下穿透给页面
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${BASE}/?sel=CN-440000`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.result-headline h1', { timeout: 20000 });
@@ -1440,7 +1474,7 @@ try {
   const beforeDismiss = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
   await page.locator('.primary-btn', { hasText: '分享' }).click();
   await page.waitForTimeout(250);
-  await page.locator('.picker-item', { hasText: '河南省' }).first().click();
+  await page.locator('.mode-swap-btn').click();
   await page.waitForTimeout(500);
   const afterDismiss = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');
   check(
@@ -1450,10 +1484,53 @@ try {
       page.url().includes('sel=CN-440000'),
     `${afterDismiss.slice(0, 40)}｜${page.url().split('?')[1] ?? ''}`
   );
-  // 菜单关掉之后，同样的点击要能正常选地方
-  await page.locator('.picker-item', { hasText: '河南省' }).first().click();
-  await page.waitForTimeout(800);
-  check('菜单关掉后选地方恢复正常', /河南/.test((await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ')), (await page.locator('.result-headline h1').innerText()).slice(0, 40));
+  await page.locator('.mode-swap-btn').click();
+  await page.waitForTimeout(600);
+  check(
+    '菜单关掉后操作恢复正常',
+    /中国/.test((await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ')),
+    (await page.locator('.result-headline h1').innerText()).slice(0, 40)
+  );
+
+  // 26. 新设计能力验收：双主题切换、擂台 0 门槛对手推荐、来源浮层、粤苏浙盲盒
+  await page.goto(`${BASE}/?sel=CN-410000`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.result-headline h1', { timeout: 20000 });
+  const initialTheme = await page.locator('.app').getAttribute('data-theme');
+  await page.locator('.theme-btn').click();
+  await page.waitForTimeout(250);
+  const darkTheme = await page.locator('.app').getAttribute('data-theme');
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('.result-headline h1', { timeout: 20000 });
+  const persistedTheme = await page.locator('.app').getAttribute('data-theme');
+  await page.locator('.theme-btn').click();
+  await page.waitForTimeout(200);
+  check(
+    '昼夜双主题切换且刷新保持',
+    initialTheme === 'light' && darkTheme === 'dark' && persistedTheme === 'dark',
+    `${initialTheme} → ${darkTheme} (reload=${persistedTheme})`
+  );
+
+  // 来源浮层弹窗
+  await page.locator('.sources-trigger').click();
+  await page.waitForSelector('.sources-modal', { timeout: 5000 });
+  const modalVisible = await page.locator('.sources-modal').isVisible();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('数据来源浮层可打开并按 Esc 关闭', modalVisible && (await page.locator('.sources-modal').count()) === 0);
+
+  // 粤苏浙联手盲盒
+  await page.locator('.discovery-row .chip', { hasText: '粤苏浙联手' }).click();
+  await page.waitForTimeout(600);
+  const yszHeadline = await settleHeadline();
+  check('粤苏浙联手一键盲盒生效', /广东省 \+ 江苏省 \+ 浙江省/.test(yszHeadline), yszHeadline);
+
+  // 擂台 0 门槛开打
+  await page.goto(`${BASE}/?sel=CN-410000&view=bracket`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.bracket-pick-card .rival-btn', { timeout: 15000 });
+  const rivalCount = await page.locator('.bracket-pick-card .rival-btn').count();
+  await page.locator('.bracket-pick-card .rival-btn').first().click();
+  await page.waitForSelector('.target-compare', { timeout: 5000 });
+  check('擂台单选时推荐对手并一键开打', rivalCount >= 3 && (await page.locator('.target-compare').isVisible()), `${rivalCount} 个对手`);
 
   check('无运行时错误', errors.length === 0, errors.slice(0, 3).join(' | '));
 
@@ -1478,7 +1555,7 @@ try {
   await page.goto(`${BASE}/?sel=CN-410000&y=2010`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.result-headline h1', { timeout: 20000 });
   await page.waitForTimeout(800);
-  const historyErrorText = (await page.locator('.year-panel .picker-hint').first().innerText()).replace(/\s+/g, ' ');
+  const historyErrorText = (await page.locator('.timeline-dock .picker-hint').first().innerText()).replace(/\s+/g, ' ');
   const historyDisabled = await page.locator('.year-slider').isDisabled();
   const historyYear = await page.locator('.year-now').innerText();
   const historyHeadline = (await page.locator('.result-headline h1').innerText()).replace(/\s+/g, ' ');

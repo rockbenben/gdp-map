@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { createWorldPath, featureArea, mixColor, PALETTE } from '../lib/geo';
+import { createWorldPath, featureArea, getMapPalette, mixColor } from '../lib/geo';
+import type { Theme } from '../lib/theme';
 import type { FeatureCollection, GeoFeature } from '../lib/types';
 
 interface Highlight {
@@ -22,8 +23,12 @@ interface Props {
   onSelect?: (id: string) => void;
   /** 当前选中的 id，描边加粗 */
   selectedIds?: string[];
-  /** 数值格式化（悬停提示用） */
-  formatValue?: (value: number) => string;
+  /** 悬停高亮 id（来自地图或右侧列表双向联动） */
+  hoveredId?: string | null;
+  /** 鼠标移动/移出时上报给 MapTooltip */
+  onHover?: (id: string | null, clientX?: number, clientY?: number) => void;
+  /** 当前主题 */
+  theme?: Theme;
   /** 悬停提示里的名字（中文）；不给就用 geo 里的英文名 */
   labelFor?: (id: string) => string;
   /** 世界地图左下角的中国小图 */
@@ -45,7 +50,9 @@ export function WorldMap({
   totalRanks,
   onSelect,
   selectedIds = [],
-  formatValue,
+  hoveredId = null,
+  onHover,
+  theme = 'light',
   labelFor,
   chinaInset,
   subdivisions,
@@ -55,6 +62,7 @@ export function WorldMap({
   height = 520
 }: Props) {
   const { path, graticule } = useMemo(() => createWorldPath(width, height), [width, height]);
+  const palette = getMapPalette(theme);
 
   const highlightMap = useMemo(() => new Map(highlights.map((h) => [h.id, h])), [highlights]);
   const subMap = useMemo(() => new Map(subHighlights.map((h) => [h.id, h])), [subHighlights]);
@@ -63,7 +71,7 @@ export function WorldMap({
 
   const colorFor = (h: Highlight) => {
     const t = totalRanks <= 1 ? 0 : h.rank / (totalRanks - 1);
-    return mixColor(PALETTE.matchedLow, PALETTE.matchedHigh, t);
+    return mixColor(palette.matchedLow, palette.matchedHigh, t);
   };
 
   const labels = useMemo(() => {
@@ -88,10 +96,17 @@ export function WorldMap({
       );
       if (tooClose) continue;
       placed.push({ x: centroid[0], y: centroid[1], halfWidth });
-      out.push({ id: String(f.id), x: centroid[0], y: centroid[1], text: h.label, color: colorFor(h) });
+      out.push({
+        id: String(f.id),
+        x: centroid[0],
+        y: centroid[1],
+        text: h.label,
+        // 昼间用高对比深海墨字 + 白描边，暗夜用浅白字 + 深描边，彻底告别红底红字
+        color: palette.text
+      });
     }
     return out;
-  }, [geo.features, highlightMap, path, totalRanks]);
+  }, [geo.features, highlightMap, path, palette.text]);
 
   return (
     <svg
@@ -100,17 +115,23 @@ export function WorldMap({
       role="img"
       aria-label="世界 GDP 等价地图"
       preserveAspectRatio="xMidYMid meet"
+      onPointerLeave={() => onHover?.(null)}
     >
       <defs>
         <radialGradient id="ocean-grad" cx="50%" cy="42%" r="72%">
-          <stop offset="0%" stopColor="#152039" />
-          <stop offset="100%" stopColor="#080c16" />
+          <stop offset="0%" stopColor={palette.oceanStart} />
+          <stop offset="100%" stopColor={palette.oceanEnd} />
         </radialGradient>
       </defs>
 
-      <path d={path({ type: 'Sphere' } as never) ?? ''} fill="url(#ocean-grad)" stroke="#1d2740" strokeWidth={1} />
+      <path
+        d={path({ type: 'Sphere' } as never) ?? ''}
+        fill="url(#ocean-grad)"
+        stroke={palette.sphereStroke}
+        strokeWidth={1}
+      />
 
-      <g className="graticule" fill="none" stroke="#1b2540" strokeWidth={0.5}>
+      <g className="graticule" fill="none" stroke={palette.graticule} strokeWidth={0.55}>
         <path d={graticule ?? ''} />
       </g>
 
@@ -121,29 +142,36 @@ export function WorldMap({
           const s = sourceMap.get(id);
           const d = path(f as never) ?? '';
           // 参照物可以有两个（两个地方对比），颜色由上层给，不能写死一种
-          const fill = h ? colorFor(h) : s ? (s.color ?? PALETTE.source) : PALETTE.land;
+          const fill = h ? colorFor(h) : s ? (s.color ?? palette.source) : palette.land;
           const isDim = (highlights.length > 0 || sources.length > 0) && !h && !s;
           const isSelected = selectedSet.has(id);
+          const isHovered = hoveredId === id;
           const clickable = Boolean(onSelect);
+          const ariaName = h?.label ?? s?.label ?? (labelFor ? labelFor(id) : undefined) ?? f.properties.name ?? id;
           return (
             <path
               key={id}
               d={d}
               fill={fill}
-              fillOpacity={isDim ? 0.5 : 1}
-              stroke={h || s ? 'rgba(255,255,255,0.65)' : PALETTE.landStroke}
-              strokeWidth={h || s ? 0.9 : isSelected ? 1.4 : 0.35}
-              className={clickable ? 'country hit' : 'country'}
+              fillOpacity={isHovered ? 1 : isDim ? (theme === 'light' ? 0.78 : 0.52) : 1}
+              stroke={
+                isHovered
+                  ? palette.text
+                  : h || s
+                    ? 'rgba(255,255,255,0.72)'
+                    : palette.landStroke
+              }
+              strokeWidth={isHovered ? 1.8 : h || s ? 0.95 : isSelected ? 1.4 : 0.45}
+              className={`${clickable ? 'country hit' : 'country'}${isHovered ? ' is-hovered' : ''}`}
               data-id={id}
+              aria-label={ariaName}
               onClick={clickable ? () => onSelect?.(id) : undefined}
+              onPointerMove={
+                onHover ? (e) => onHover(id, e.clientX, e.clientY) : undefined
+              }
+              onPointerLeave={onHover ? () => onHover(null) : undefined}
               style={{ cursor: clickable ? 'pointer' : 'default' }}
-            >
-              <title>
-                {`${h?.label ?? s?.label ?? (labelFor ? labelFor(id) : undefined) ?? f.properties.name ?? id}${
-                  h?.value != null && formatValue ? ` · ${formatValue(h.value)}` : ''
-                }`}
-              </title>
-            </path>
+            />
           );
         })}
       </g>
@@ -152,25 +180,25 @@ export function WorldMap({
         <g className="subdivisions">
           {subdivisions.features.map((f: GeoFeature) => {
             if (f.properties.isSouthSea) return null; // 南海诸岛走右下角小图
-            const h = subMap.get(String(f.id));
+            const fid = String(f.id);
+            const h = subMap.get(fid);
             // 欧洲 NUTS-1 与日本都道府县：数量多，只在被高亮时才画，
             // 否则一百多个区一起描边会把欧洲糊成一片灰
             if (!h && f.properties.drawOnlyWhenHighlighted) return null;
+            const isHovered = hoveredId === fid || (h?.id != null && hoveredId === h.id);
             return (
               <path
-                key={String(f.id)}
+                key={fid}
                 d={path(f as never) ?? ''}
                 fill={h ? (h.color ?? colorFor(h)) : 'none'}
                 fillOpacity={h ? 0.95 : 0}
-                stroke={h ? 'rgba(255,255,255,0.6)' : 'rgba(120,145,195,0.35)'}
-                strokeWidth={h ? 0.7 : 0.3}
-              >
-                <title>
-                  {`${h?.label ?? f.properties.zh ?? f.properties.name ?? f.id}${
-                    h?.value != null && formatValue ? ` · ${formatValue(h.value)}` : ''
-                  }`}
-                </title>
-              </path>
+                stroke={isHovered ? palette.text : h ? 'rgba(255,255,255,0.75)' : palette.subdivisionStroke}
+                strokeWidth={isHovered ? 1.5 : h ? 0.75 : 0.35}
+                onPointerMove={
+                  onHover && h ? (e) => onHover(fid, e.clientX, e.clientY) : undefined
+                }
+                onPointerLeave={onHover && h ? () => onHover(null) : undefined}
+              />
             );
           })}
         </g>
@@ -178,7 +206,14 @@ export function WorldMap({
 
       <g className="map-labels">
         {labels.map((l) => (
-          <text key={l.id} x={l.x} y={l.y} className="map-label" fill={l.color}>
+          <text
+            key={l.id}
+            x={l.x}
+            y={l.y}
+            className="map-label"
+            fill={l.color}
+            style={{ stroke: palette.mapLabelStroke }}
+          >
             {l.text}
           </text>
         ))}

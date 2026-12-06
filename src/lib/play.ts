@@ -259,6 +259,7 @@ export interface HigherItem {
   value: number;
   kind: 'country' | 'region';
   parentName?: string;
+  geoId?: string;
 }
 
 function pickIndex(length: number, rng: () => number): number {

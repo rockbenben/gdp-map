@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { getThemePalette } from '../lib/theme';
+import type { Theme } from '../lib/theme';
 
 export interface Entrant {
   id: string;
@@ -30,13 +32,15 @@ interface Props {
   width?: number;
   height?: number;
   onSelect?: (id: string) => void;
+  theme?: Theme;
 }
 
 /**
  * 对阵树：把排名靠前的地区两两淘汰，每轮赢者晋级。
  * 看起来是一张「谁大谁小」的晋级图，点名字可以直接切换参照物。
  */
-export function Bracket({ entrants, highlightIds = [], width = 880, height = 560, onSelect }: Props) {
+export function Bracket({ entrants, highlightIds = [], width = 880, height = 560, onSelect, theme = 'light' }: Props) {
+  const palette = getThemePalette(theme);
   const layout = useMemo(() => {
     const list = entrants.slice(0, 16);
     if (list.length < 4) return null;
@@ -124,7 +128,7 @@ export function Bracket({ entrants, highlightIds = [], width = 880, height = 560
           key={i}
           d={`M${e.x1},${e.y1} L${e.x1 + 14},${e.y1} L${e.x1 + 14},${e.y2} L${e.x2},${e.y2}`}
           fill="none"
-          stroke={e.highlight ? 'rgba(246,196,83,0.75)' : e.win ? 'rgba(150,175,225,0.42)' : 'rgba(120,140,180,0.16)'}
+          stroke={e.highlight ? palette.accent : e.win ? palette.bracketEdgeWin : palette.bracketEdgeLose}
           strokeWidth={e.highlight ? 1.8 : 1}
         />
       ))}
@@ -139,8 +143,8 @@ export function Bracket({ entrants, highlightIds = [], width = 880, height = 560
                 cx={nodeX(r)}
                 cy={node.y}
                 r={isFinal ? 7 : 4.5}
-                fill={highlight ? '#f6c453' : isFinal ? '#f6c453' : '#2a3550'}
-                stroke={highlight || isFinal ? '#f6c453' : 'rgba(150,175,225,0.5)'}
+                fill={highlight ? palette.accent : isFinal ? palette.accent : palette.bracketNodeBg}
+                stroke={highlight || isFinal ? palette.accent : palette.bracketNodeStroke}
                 strokeWidth={1.4}
               />
               {node.id ? (
@@ -148,13 +152,13 @@ export function Bracket({ entrants, highlightIds = [], width = 880, height = 560
                   x={nodeX(r) + 12}
                   y={node.y + 4}
                   className="bracket-label"
-                  fill={highlight ? '#f6c453' : '#c3cdea'}
+                  fill={highlight ? palette.accent : palette.bracketText}
                   onClick={() => onSelect?.(node.id)}
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: 'pointer', stroke: palette.mapLabelStroke }}
                 >
                   {node.name}
                   {/* 名字后面跟一个小号的数值：光看数值不知道是谁 */}
-                  <tspan className="bracket-value" dx="7">
+                  <tspan className="bracket-value" dx="7" fill={palette.textMute}>
                     {node.text}
                   </tspan>
                 </text>
@@ -164,7 +168,7 @@ export function Bracket({ entrants, highlightIds = [], width = 880, height = 560
         })
       )}
 
-      <text x={12} y={20} className="bracket-caption">
+      <text x={12} y={20} className="bracket-caption" fill={palette.textMute}>
         {`前 ${list.length} 名`}
       </text>
     </svg>

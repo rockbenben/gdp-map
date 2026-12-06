@@ -1,29 +1,18 @@
 /** 把当前视图导出成一张可分享的 PNG（图 + 标题 + 来源） */
+import { getThemePalette } from './theme';
+import type { Theme } from './theme';
 
-/**
- * 导出用的配色：跟 `styles.css` 里的同名 CSS 变量一一对应。
- *
- * ⚠️ 以前这里是各写各的字面量（#6b7896 / #7f8bab），
- * 页面把次要文字换成过 AA 的 `--text-mute`（#7d8bab）之后，导出的分享卡还留在旧色——
- * 那是要发出去的图，小字同样得看得清。别再写新的字面量，改这里和 CSS 变量一起改。
- */
-const C = {
-  /** --text */
-  text: '#e9eefc',
-  /** --text-dim */
-  textDim: '#8f9cbb',
-  /** --text-mute（卡片底色上 5.08:1，过 AA） */
-  textMute: '#7d8bab'
-};
-
-const SVG_STYLE = `
-  .map-label { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; font-size: 13px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: rgba(4,8,18,0.85); stroke-width: 3px; stroke-linejoin: round; }
-  .sea-label { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: ${C.textMute}; text-anchor: middle; }
+function svgStyleFor(theme: Theme): string {
+  const p = getThemePalette(theme);
+  return `
+  .map-label { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; font-size: 13px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: ${p.mapLabelStroke}; stroke-width: 3.5px; stroke-linejoin: round; }
+  .sea-label { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: ${p.textMute}; text-anchor: middle; }
   .sq-label { font-size: 12px; font-weight: 600; text-anchor: middle; }
-  .bracket-label { font-size: 12px; font-weight: 600; paint-order: stroke; stroke: rgba(8,12,22,0.85); stroke-width: 3px; stroke-linejoin: round; }
-  .bracket-caption { font-size: 11.5px; fill: ${C.textMute}; }
+  .bracket-label { font-size: 12px; font-weight: 600; paint-order: stroke; stroke: ${p.mapLabelStroke}; stroke-width: 3px; stroke-linejoin: round; }
+  .bracket-caption { font-size: 11.5px; fill: ${p.textMute}; }
   .country { transition: none; }
 `;
+}
 
 /** 触发浏览器下载一个 blob。PNG、分享卡、GIF 三处都用它。 */
 export function downloadBlob(blob: Blob, fileName: string, revokeAfter = 1000): void {
@@ -52,9 +41,16 @@ export interface ExportOptions {
   background?: string;
   /** 导出倍率，2 = 2400px 宽，3 = 3600px 宽 */
   scale?: number;
+  /** 主题配色：跟随当前界面的昼/夜图鉴风格 */
+  theme?: Theme;
 }
 
-export async function svgToImage(svg: SVGSVGElement, width: number, height: number): Promise<HTMLImageElement> {
+export async function svgToImage(
+  svg: SVGSVGElement,
+  width: number,
+  height: number,
+  theme: Theme = 'light'
+): Promise<HTMLImageElement> {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
@@ -65,7 +61,7 @@ export async function svgToImage(svg: SVGSVGElement, width: number, height: numb
   clone.querySelectorAll('[filter]').forEach((el) => el.removeAttribute('filter'));
 
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  style.textContent = SVG_STYLE;
+  style.textContent = svgStyleFor(theme);
   clone.insertBefore(style, clone.firstChild);
 
   const text = new XMLSerializer().serializeToString(clone);
@@ -155,9 +151,6 @@ export function fontSize(font: string): number {
   return m ? Number(m[1]) : 14;
 }
 
-/** 强调色：与页面 `--accent` 一致 */
-const ACCENT = '#f6c453';
-
 /**
  * 结论那一行用多大的字。
  *
@@ -181,7 +174,9 @@ function pickHeadlineFont(
 
 export async function exportPng(opts: ExportOptions): Promise<void> {
   const { svg, canvas: sourceCanvas, title, headline, caption, subtitle, footnote, fileName } = opts;
-  const background = opts.background ?? '#080c16';
+  const theme = opts.theme ?? 'light';
+  const palette = getThemePalette(theme);
+  const background = opts.background ?? palette.bg;
 
   const scale = opts.scale ?? 2;
   const W = 1200;
@@ -196,7 +191,7 @@ export async function exportPng(opts: ExportOptions): Promise<void> {
     const ratio = vb && vb.height ? vb.width / vb.height : 2;
     contentWidth = W;
     contentHeight = Math.round(contentWidth / ratio);
-    content = await svgToImage(svg, contentWidth, contentHeight);
+    content = await svgToImage(svg, contentWidth, contentHeight, theme);
   } else if (sourceCanvas) {
     contentWidth = sourceCanvas.width;
     contentHeight = sourceCanvas.height;
@@ -222,10 +217,10 @@ export async function exportPng(opts: ExportOptions): Promise<void> {
 
   // 版面：标题 → 结论 → 图注 → 元信息
   const blocks = [
-    makeBlock(measure, title, F_TITLE, C.text, 50, 0, maxText),
-    makeBlock(measure, headline, headlineFont, ACCENT, headlineLineH, 10, maxText, true),
-    makeBlock(measure, caption, F_CAPTION, C.textDim, 27, 8, maxText),
-    makeBlock(measure, subtitle, F_SUBTITLE, C.textDim, 27, 8, maxText)
+    makeBlock(measure, title, F_TITLE, palette.text, 50, 0, maxText),
+    makeBlock(measure, headline, headlineFont, palette.accent, headlineLineH, 10, maxText, true),
+    makeBlock(measure, caption, F_CAPTION, palette.textDim, 27, 8, maxText),
+    makeBlock(measure, subtitle, F_SUBTITLE, palette.textDim, 27, 8, maxText)
   ].filter((b): b is TextBlock => Boolean(b));
 
   const headerH = pad + blocksHeight(blocks) + 26;
@@ -244,12 +239,12 @@ export async function exportPng(opts: ExportOptions): Promise<void> {
   // 标题区：标题 → 结论 → 图注 → 元信息，四层各说各的
   const accentBaseline = drawBlocks(ctx, blocks, pad, pad);
   if (accentBaseline) {
-    ctx.fillStyle = ACCENT;
+    ctx.fillStyle = palette.accent;
     ctx.globalAlpha = 0.85;
     ctx.fillRect(pad, accentBaseline + 10, 44, 3);
     ctx.globalAlpha = 1;
   }
-  ctx.strokeStyle = 'rgba(120,150,220,0.25)';
+  ctx.strokeStyle = palette.exportDivider;
   ctx.beginPath();
   ctx.moveTo(pad, headerH - 14);
   ctx.lineTo(contentWidth - pad, headerH - 14);
@@ -260,7 +255,7 @@ export async function exportPng(opts: ExportOptions): Promise<void> {
 
   // 页脚
   footnoteLines.forEach((line, i) => {
-    drawText(ctx, line, pad, headerH + contentHeight + 34 + i * 23, F_FOOTNOTE, C.textMute);
+    drawText(ctx, line, pad, headerH + contentHeight + 34 + i * 23, F_FOOTNOTE, palette.textMute);
   });
 
   const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
@@ -345,6 +340,7 @@ export interface ShareCardOptions {
   footnote?: string;
   fileName: string;
   scale?: number;
+  theme?: Theme;
 }
 
 /**
@@ -358,6 +354,8 @@ export interface ShareCardOptions {
  */
 export async function exportShareCard(opts: ShareCardOptions): Promise<void> {
   const scale = opts.scale ?? 2;
+  const theme = opts.theme ?? 'light';
+  const palette = getThemePalette(theme);
   const W = 1200;
   const pad = 56;
 
@@ -381,9 +379,9 @@ export async function exportShareCard(opts: ShareCardOptions): Promise<void> {
 
   // 版面：标题 → 结论 → 图注
   const blocks = [
-    makeBlock(measure, opts.title, F_TITLE, C.text, 54, 0, maxText),
-    makeBlock(measure, opts.headline, headlineFont, ACCENT, headlineLineH, 8, maxText, true),
-    makeBlock(measure, opts.caption, F_CAPTION, C.textDim, 31, 10, maxText)
+    makeBlock(measure, opts.title, F_TITLE, palette.text, 54, 0, maxText),
+    makeBlock(measure, opts.headline, headlineFont, palette.accent, headlineLineH, 8, maxText, true),
+    makeBlock(measure, opts.caption, F_CAPTION, palette.textDim, 31, 10, maxText)
   ].filter((b): b is TextBlock => Boolean(b));
 
   const footnoteLines = opts.footnote ? wrapText(measure, opts.footnote, maxText, F_FOOTNOTE) : [];
@@ -392,7 +390,7 @@ export async function exportShareCard(opts: ShareCardOptions): Promise<void> {
   const headerH = pad + blocksHeight(blocks) + 26;
   const H = headerH + factsH + mapH + footerH;
 
-  const img = await svgToImage(opts.svg, mapW, mapH);
+  const img = await svgToImage(opts.svg, mapW, mapH, theme);
 
   const out = document.createElement('canvas');
   out.width = W * scale;
@@ -403,9 +401,9 @@ export async function exportShareCard(opts: ShareCardOptions): Promise<void> {
 
   // 背景
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#0b1224');
-  bg.addColorStop(0.5, '#080c16');
-  bg.addColorStop(1, '#0a1020');
+  bg.addColorStop(0, palette.exportBgTop);
+  bg.addColorStop(0.5, palette.exportBgMid);
+  bg.addColorStop(1, palette.exportBgBottom);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
@@ -413,13 +411,13 @@ export async function exportShareCard(opts: ShareCardOptions): Promise<void> {
   const accentBaseline = drawBlocks(ctx, blocks, pad, pad);
   if (accentBaseline) {
     // 结论下面一小段强调线：让结论在缩略图里也立得住
-    ctx.fillStyle = ACCENT;
+    ctx.fillStyle = palette.accent;
     ctx.globalAlpha = 0.85;
     ctx.fillRect(pad, accentBaseline + 14, 56, 4);
     ctx.globalAlpha = 1;
   }
 
-  ctx.strokeStyle = 'rgba(120,150,220,0.22)';
+  ctx.strokeStyle = palette.exportDivider;
   ctx.beginPath();
   ctx.moveTo(pad, headerH - 16);
   ctx.lineTo(W - pad, headerH - 16);
@@ -428,11 +426,11 @@ export async function exportShareCard(opts: ShareCardOptions): Promise<void> {
   // 事实行
   opts.facts.forEach((f, i) => {
     const fy = headerH + 26 + i * 62;
-    drawText(ctx, f.label, pad, fy, F_FACT_LABEL, C.textDim);
-    drawText(ctx, f.value, pad + 150, fy, F_FACT_VALUE, C.text);
+    drawText(ctx, f.label, pad, fy, F_FACT_LABEL, palette.textDim);
+    drawText(ctx, f.value, pad + 150, fy, F_FACT_VALUE, palette.text);
     if (f.note) {
       const note = ellipsize(ctx, f.note, 360, F_FACT_NOTE);
-      drawText(ctx, note, W - pad - measureWidth(ctx, note, F_FACT_NOTE), fy, F_FACT_NOTE, C.textMute);
+      drawText(ctx, note, W - pad - measureWidth(ctx, note, F_FACT_NOTE), fy, F_FACT_NOTE, palette.textMute);
     }
   });
 
@@ -441,7 +439,7 @@ export async function exportShareCard(opts: ShareCardOptions): Promise<void> {
 
   // 页脚
   footnoteLines.forEach((line, i) => {
-    drawText(ctx, line, pad, H - 40 + i * 26, F_FOOTNOTE, C.textMute);
+    drawText(ctx, line, pad, H - 40 + i * 26, F_FOOTNOTE, palette.textMute);
   });
 
   const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));

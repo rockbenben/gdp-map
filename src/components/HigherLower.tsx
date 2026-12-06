@@ -1,9 +1,14 @@
 import { useState } from 'react';
+import { METRICS, METRIC_ORDER } from '../lib/metrics';
+import type { MetricId } from '../lib/metrics';
 import { higherLowerPair } from '../lib/play';
 import type { HigherItem } from '../lib/play';
+import type { GeoFeature } from '../lib/types';
+import { ShapeSilhouette } from './ShapeSilhouette';
 
 interface Props {
   items: HigherItem[];
+  metricId: MetricId;
   metricLabel: string;
   metricShort: (value: number) => string;
   year: number;
@@ -11,27 +16,34 @@ interface Props {
   /** 国家侧最后一年的预测值（2025）；面积不随年份变，调用方会传 undefined */
   forecastYear?: number;
   onYearChange: (year: number) => void;
+  onMetricChange?: (m: MetricId) => void;
   yearLocked?: boolean;
   best: number;
   onBest: (best: number) => void;
+  features?: Map<string, GeoFeature>;
+  onInspect?: (id: string, kind: 'country' | 'region') => void;
   onShare: (text: string, message: string) => void;
   onBack: () => void;
 }
 
 const kindLabel = (kind: HigherItem['kind']) => (kind === 'country' ? '国家' : '省/州');
 
-/** 两张卡猜谁大：连对计数，最佳存本地 */
+/** 两张卡猜谁大：连对计数，内置轮廓剪影与即时指标切换 */
 export function HigherLower({
   items,
+  metricId,
   metricLabel,
   metricShort,
   year,
   years,
   forecastYear,
   onYearChange,
+  onMetricChange,
   yearLocked = false,
   best,
   onBest,
+  features,
+  onInspect,
   onShare,
   onBack
 }: Props) {
@@ -114,9 +126,26 @@ export function HigherLower({
         </label>
       </header>
 
+      {onMetricChange ? (
+        <div className="hl-metrics" role="radiogroup" aria-label="切换指标">
+          {METRIC_ORDER.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={metricId === m}
+              className={`chip${metricId === m ? ' active' : ''}`}
+              onClick={() => onMetricChange(m)}
+            >
+              {METRICS[m].label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <div className="hl-meta">
-        <span>
-          连对 <b>{streak}</b>
+        <span className={streak >= 3 ? 'streak-hot' : ''}>
+          {streak >= 3 ? '🔥 ' : ''}连对 <b>{streak}</b>
         </span>
         <span>
           最佳 <b>{best}</b>
@@ -135,6 +164,7 @@ export function HigherLower({
           const isPicked = picked === item.id;
           const isWinner = revealed && winnerId === item.id;
           const isLoser = revealed && winnerId !== item.id;
+          const feat = features?.get(item.geoId ?? item.id);
           return (
             <button
               key={item.id}
@@ -144,13 +174,18 @@ export function HigherLower({
               disabled={revealed}
               aria-pressed={isPicked}
             >
+              {feat ? (
+                <span className="hl-card-bg" aria-hidden="true">
+                  <ShapeSilhouette feature={feat} width={220} height={140} />
+                </span>
+              ) : null}
               <span className="hl-kind">
                 {kindLabel(item.kind)}
                 {item.parentName ? ` · ${item.parentName}` : ''}
               </span>
               <strong className="hl-name">{item.zh}</strong>
               <span className="hl-value">{revealed ? metricShort(item.value) : '?'}</span>
-              <span className="hl-hint">{revealed ? (isWinner ? '更大' : '较小') : '点它'}</span>
+              <span className="hl-hint">{revealed ? (isWinner ? '更大 ✓' : '较小') : '点它'}</span>
             </button>
           );
         })}
@@ -167,6 +202,15 @@ export function HigherLower({
           <button type="button" className="chip ghost" onClick={restart}>
             重新开始
           </button>
+          {onInspect ? (
+            <button
+              type="button"
+              className="chip ghost"
+              onClick={() => onInspect(winnerId, (a.id === winnerId ? a : b).kind)}
+            >
+              去地图看 {(a.id === winnerId ? a : b).zh}
+            </button>
+          ) : null}
           <button
             type="button"
             className="chip ghost"

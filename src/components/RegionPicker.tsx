@@ -1,7 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Metric } from '../lib/metrics';
 import { metricValue } from '../lib/data';
 import type { Region } from '../lib/types';
+
+export interface PickerQuickChip {
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+}
 
 interface Props {
   title: string;
@@ -18,6 +24,12 @@ interface Props {
   emptyLabel?: string;
   /** 搜索框里的例子要跟着模式走：选国家时不能举例「广东 / Texas」 */
   searchPlaceholder?: string;
+  /** 浮层打开时自动聚焦搜索框 */
+  autoFocus?: boolean;
+  /** 关闭浮层回调（在浮层/抽屉模式下显示「完成」按钮） */
+  onClose?: () => void;
+  /** 热门预设直达胶囊 */
+  quickChips?: PickerQuickChip[];
 }
 
 export function RegionPicker({
@@ -31,9 +43,19 @@ export function RegionPicker({
   onClear,
   multi = true,
   emptyLabel = '没有匹配的地区',
-  searchPlaceholder = '搜索：广东 / guangdong / gd / Texas'
+  searchPlaceholder = '搜索：广东 / guangdong / gd / Texas',
+  autoFocus = false,
+  onClose,
+  quickChips
 }: Props) {
   const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const t = window.setTimeout(() => searchRef.current?.focus({ preventScroll: true }), 40);
+    return () => window.clearTimeout(t);
+  }, [autoFocus]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -113,15 +135,38 @@ export function RegionPicker({
     <section className="picker">
       <div className="picker-head">
         <h2>{title}</h2>
-        {selected.length ? (
-          <button type="button" className="link-btn" onClick={onClear}>
-            清空（{selected.length}）
-          </button>
-        ) : null}
+        <div className="picker-head-actions">
+          {selected.length ? (
+            <button type="button" className="link-btn" onClick={onClear}>
+              清空（{selected.length}）
+            </button>
+          ) : null}
+          {onClose ? (
+            <button type="button" className="chip picker-done-btn" onClick={onClose}>
+              完成
+            </button>
+          ) : null}
+        </div>
       </div>
       <p className="picker-hint">{hint}</p>
 
+      {quickChips && quickChips.length > 0 ? (
+        <div className="picker-quick-chips">
+          {quickChips.map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              className={`chip${c.active ? ' active' : ''}`}
+              onClick={c.onClick}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <input
+        ref={searchRef}
         className="search"
         type="search"
         value={query}

@@ -8,6 +8,8 @@
  */
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { downloadBlob, ellipsize, fontSize, svgToImage } from './export';
+import { getThemePalette } from './theme';
+import type { Theme } from './theme';
 
 export interface GifFrame {
   /** 这一帧要画的图（世界地图的 SVG） */
@@ -34,6 +36,7 @@ export interface GifOptions {
   delay?: number;
   fileName: string;
   onProgress?: (done: number, total: number) => void;
+  theme?: Theme;
 }
 
 /**
@@ -54,7 +57,6 @@ export function gifFrameYears(years: number[], maxFrames = 32): number[] {
   return out;
 }
 
-const BG = '#080c16';
 const TITLE_FONT = '600 20px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
 const SUB_FONT = '400 15px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
 const FOOT_FONT = '400 12px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
@@ -64,6 +66,8 @@ export async function exportGif(opts: GifOptions): Promise<void> {
   // 600 再压一次字就糊了。720 是个「压完还看得清」的起点。
   const width = opts.width ?? 720;
   const delay = opts.delay ?? 550;
+  const theme = opts.theme ?? 'light';
+  const palette = getThemePalette(theme);
   const gif = GIFEncoder();
 
   const canvas = document.createElement('canvas');
@@ -80,10 +84,10 @@ export async function exportGif(opts: GifOptions): Promise<void> {
     canvas.width = w;
     canvas.height = h;
 
-    ctx.fillStyle = BG;
+    ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, w, h);
 
-    const img = await svgToImage(frame.svg, w, h);
+    const img = await svgToImage(frame.svg, w, h, theme);
     ctx.drawImage(img, 0, 0, w, h);
 
     /**
@@ -95,7 +99,7 @@ export async function exportGif(opts: GifOptions): Promise<void> {
     const plate = (text: string, font: string, color: string, x: number, y: number) => {
       ctx.font = font;
       const tw = ctx.measureText(text).width;
-      ctx.fillStyle = 'rgba(8, 12, 22, 0.74)';
+      ctx.fillStyle = palette.gifPlateBg;
       ctx.beginPath();
       ctx.roundRect(x - 8, y - 15, tw + 16, fontSize(font) + 12, 5);
       ctx.fill();
@@ -104,34 +108,34 @@ export async function exportGif(opts: GifOptions): Promise<void> {
     };
 
     ctx.textBaseline = 'top';
-    plate(frame.title, TITLE_FONT, '#ffd257', 14, 12);
+    plate(frame.title, TITLE_FONT, palette.gifTitle, 14, 12);
     if (frame.subtitle) {
       // 图注可能很长，超出画面就截断——宁可少几个字，也不能让它跑出边框
       const text = ellipsize(ctx, frame.subtitle, w - 36, SUB_FONT);
-      plate(text, SUB_FONT, '#e8eeff', 14, 40);
+      plate(text, SUB_FONT, palette.gifSub, 14, 40);
     }
 
     // 来源行贴底：数据图分享出去也要说清是哪几套统计口径。
     if (frame.footnote) {
       const barHeight = 26;
-      ctx.fillStyle = 'rgba(8, 12, 22, 0.82)';
+      ctx.fillStyle = palette.gifFootBg;
       ctx.fillRect(0, h - barHeight, w, barHeight);
       ctx.font = FOOT_FONT;
-      ctx.fillStyle = '#aab4cc';
+      ctx.fillStyle = palette.gifFootText;
       ctx.textBaseline = 'middle';
       ctx.fillText(ellipsize(ctx, frame.footnote, w - 28, FOOT_FONT), 14, h - barHeight / 2);
     }
 
     // 进度线：一眼看出这段年份回溯走到哪儿了
-    ctx.fillStyle = 'rgba(120, 150, 220, 0.25)';
+    ctx.fillStyle = palette.gifTrack;
     ctx.fillRect(0, h - 3, w, 3);
-    ctx.fillStyle = '#f6c453';
+    ctx.fillStyle = palette.accent;
     ctx.fillRect(0, h - 3, Math.round((w * (i + 1)) / opts.frameCount), 3);
 
     const { data } = ctx.getImageData(0, 0, w, h);
-    const palette = quantize(data, 256);
-    const index = applyPalette(data, palette);
-    gif.writeFrame(index, w, h, { palette, delay, repeat: 0 });
+    const quantPalette = quantize(data, 256);
+    const index = applyPalette(data, quantPalette);
+    gif.writeFrame(index, w, h, { palette: quantPalette, delay, repeat: 0 });
 
     opts.onProgress?.(i + 1, opts.frameCount);
     // 让出主线程，界面上的进度数字才刷得出来

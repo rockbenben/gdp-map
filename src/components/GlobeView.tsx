@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { geoGraticule10, geoOrthographic, geoPath } from 'd3-geo';
-import { featureArea, PALETTE } from '../lib/geo';
+import { featureArea, getMapPalette } from '../lib/geo';
+import type { Theme } from '../lib/theme';
 import type { FeatureCollection, GeoFeature } from '../lib/types';
 
 export interface GlobeHighlight {
@@ -19,6 +20,9 @@ interface Props {
   /** 悬停提示里的名字（中文）；不给就用 geo 里的英文名 */
   labelFor?: (id: string) => string;
   onSelect?: (id: string) => void;
+  theme?: Theme;
+  hoveredId?: string | null;
+  onHover?: (id: string | null, clientX?: number, clientY?: number) => void;
 }
 
 const SIZE = 800;
@@ -42,8 +46,12 @@ export function GlobeView({
   sources = new Map(),
   arcs = [],
   labelFor,
-  onSelect
+  onSelect,
+  theme = 'light',
+  hoveredId = null,
+  onHover
 }: Props) {
+  const palette = getMapPalette(theme);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const pathRefs = useRef(new Map<string, SVGPathElement>());
   const shadowRefs = useRef(new Map<string, SVGPathElement>());
@@ -271,7 +279,7 @@ export function GlobeView({
     drag.current = null;
   };
 
-  const colorOf = (id: string) => highlights.get(id)?.color ?? sources.get(id)?.color ?? PALETTE.globeLand;
+  const colorOf = (id: string) => highlights.get(id)?.color ?? sources.get(id)?.color ?? palette.globeLand;
 
   return (
     <div className="globe-wrap">
@@ -285,28 +293,31 @@ export function GlobeView({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerLeave={onPointerUp}
+        onPointerLeave={() => {
+          onPointerUp();
+          onHover?.(null);
+        }}
         style={{ cursor: 'grab', touchAction: 'none' }}
       >
         <defs>
           <radialGradient id="globe-ocean" cx="38%" cy="32%" r="78%">
-            <stop offset="0%" stopColor="#1b2a4c" />
-            <stop offset="60%" stopColor="#101a33" />
-            <stop offset="100%" stopColor="#060a14" />
+            <stop offset="0%" stopColor={palette.globeOcean0} />
+            <stop offset="60%" stopColor={palette.globeOcean1} />
+            <stop offset="100%" stopColor={palette.globeOcean2} />
           </radialGradient>
           {/* 球面明暗：光源固定在左上方，往背光面渐暗。没有这一层，
               球就只是一张贴了图的圆盘，看不出体积。 */}
           <radialGradient id="globe-shade" cx="32%" cy="26%" r="78%">
             <stop offset="0%" stopColor="rgba(255,255,255,0.10)" />
             <stop offset="34%" stopColor="rgba(0,0,0,0)" />
-            <stop offset="74%" stopColor="rgba(3,6,16,0.42)" />
-            <stop offset="100%" stopColor="rgba(2,4,10,0.78)" />
+            <stop offset="74%" stopColor="rgba(3,6,16,0.34)" />
+            <stop offset="100%" stopColor="rgba(2,4,10,0.68)" />
           </radialGradient>
           {/* 大气层：贴着球边的一圈蓝，越往外越淡 */}
           <radialGradient id="globe-glow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="rgba(90,150,255,0)" />
             <stop offset="86%" stopColor="rgba(96,152,255,0.16)" />
-            <stop offset="94%" stopColor="rgba(120,180,255,0.30)" />
+            <stop offset="94%" stopColor={palette.globeGlow} />
             <stop offset="100%" stopColor="rgba(120,180,255,0)" />
           </radialGradient>
           <radialGradient id="globe-halo" cx="50%" cy="50%" r="50%">
@@ -324,8 +335,8 @@ export function GlobeView({
           </filter>
         </defs>
 
-        {/* 星空 */}
-        <g className="globe-stars">
+        {/* 星空（昼间极淡，暗夜完整显示） */}
+        <g className="globe-stars" opacity={palette.globeStarAlpha}>
           {stars.map((s, i) => (
             <circle key={i} cx={s.x} cy={s.y} r={s.r} fill={`rgba(214,228,255,${s.o.toFixed(2)})`} />
           ))}
@@ -345,7 +356,7 @@ export function GlobeView({
           <path
             d={path(geoGraticule10()) ?? ''}
             fill="none"
-            stroke="rgba(150,190,255,0.19)"
+            stroke={palette.globeGraticule}
             strokeWidth={0.6}
           />
         </g>
@@ -356,9 +367,11 @@ export function GlobeView({
             const h = highlights.get(id);
             const s = sources.get(id);
             const active = Boolean(h || s);
+            const isHovered = hoveredId === id;
             // 欧洲 NUTS-1 与日本都道府县：不被高亮就不画。
             // 跟 2D 地图一个道理——一百多个区一起画会把欧洲糊成马赛克。
             if (!active && f.properties?.drawOnlyWhenHighlighted) return null;
+            const ariaName = h?.label ?? s?.label ?? (labelFor ? labelFor(id) : undefined) ?? f.properties.name ?? id;
             return (
               <g key={id}>
                 {active ? (
@@ -368,7 +381,7 @@ export function GlobeView({
                       else shadowRefs.current.delete(id);
                     }}
                     className="globe-raise"
-                    fill="#050810"
+                    fill={palette.globeShadow}
                     stroke="none"
                     transform="translate(3,4)"
                   />
@@ -379,17 +392,16 @@ export function GlobeView({
                     else pathRefs.current.delete(id);
                   }}
                   className="globe-country"
-                  fill={active ? colorOf(id) : PALETTE.globeLand}
-                  fillOpacity={active ? 1 : 0.92}
-                  stroke="rgba(6,10,20,0.6)"
-                  strokeWidth={0.35}
+                  fill={active ? colorOf(id) : palette.globeLand}
+                  fillOpacity={active || isHovered ? 1 : 0.94}
+                  stroke={isHovered ? '#ffffff' : palette.globeLandStroke}
+                  strokeWidth={isHovered ? 1.6 : 0.35}
+                  aria-label={ariaName}
                   onClick={() => onSelect?.(id)}
+                  onPointerMove={onHover ? (e) => onHover(id, e.clientX, e.clientY) : undefined}
+                  onPointerLeave={onHover ? () => onHover(null) : undefined}
                   style={{ cursor: onSelect ? 'pointer' : 'default' }}
-                >
-                  <title>
-                    {h?.label ?? s?.label ?? (labelFor ? labelFor(id) : undefined) ?? f.properties.name ?? id}
-                  </title>
-                </path>
+                />
               </g>
             );
           })}
@@ -433,11 +445,12 @@ export function GlobeView({
         </g>
 
         <g ref={originRef} className="globe-origin" opacity="0">
-          <circle r={9} fill="none" stroke="#3fd0c9" strokeWidth={1.4} opacity={0.85} />
-          <circle r={3.2} fill="#3fd0c9" />
+          <circle r={9} fill="none" stroke={palette.source} strokeWidth={1.4} opacity={0.85} />
+          <circle r={3.2} fill={palette.source} />
         </g>
 
-        <g className="globe-labels">          {labelTargets.map((t) => (
+        <g className="globe-labels">
+          {labelTargets.map((t) => (
             <text
               key={t.id}
               ref={(el) => {
@@ -445,7 +458,8 @@ export function GlobeView({
                 else labelRefs.current.delete(t.id);
               }}
               className="map-label"
-              fill={t.color}
+              fill={theme === 'light' ? '#FFFFFF' : palette.text}
+              style={{ stroke: 'rgba(8,14,26,0.9)' }}
               opacity={0}
               textAnchor="middle"
             >

@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { geoPath } from 'd3-geo';
+import { CommandBar } from './components/CommandBar';
+import type { DiscoveryPreset } from './components/CommandBar';
+import { ConfettiBurst } from './components/ConfettiBurst';
 import { GlobeView } from './components/GlobeView';
 import { Bracket } from './components/Bracket';
+import { MapTooltip } from './components/MapTooltip';
+import type { TooltipData } from './components/MapTooltip';
 import { RegionPicker } from './components/RegionPicker';
+import type { PickerQuickChip } from './components/RegionPicker';
 import { ResultPanel } from './components/ResultPanel';
 import { PlayView } from './components/PlayView';
 import type { PassportGroup } from './components/Passport';
 import { SquareCartogram } from './components/SquareCartogram';
+import { TimelineDock } from './components/TimelineDock';
 import { RankingView } from './components/RankingView';
 import type { RankEntry } from './components/RankingView';
 import { SouthSeaBox } from './components/SouthSeaBox';
@@ -26,7 +33,7 @@ import {
 } from './lib/data';
 import { copyText, exportPng, exportShareCard } from './lib/export';
 import { exportGif, gifFrameYears } from './lib/export-gif';
-import { createChinaProjection, featureMainCentroid, mixColor, PALETTE } from './lib/geo';
+import { createChinaProjection, featureMainCentroid, mixColor } from './lib/geo';
 import { useSystemReducedMotion } from './lib/motion';
 import {
   BIG_POOL_SIZE,
@@ -39,7 +46,7 @@ import {
   usableCount
 } from './lib/match';
 import type { GdpItem, MatchStrategy } from './lib/match';
-import { METRICS, METRIC_DEFAULT_STRATEGY, METRIC_HINT, METRIC_HINT_REVERSE, METRIC_ORDER, titleText, titleValueText } from './lib/metrics';
+import { METRICS, METRIC_DEFAULT_STRATEGY, METRIC_ORDER, titleText, titleValueText } from './lib/metrics';
 import type { MetricId, MetricTitle } from './lib/metrics';
 import {
   challengeUrlFor,
@@ -55,6 +62,8 @@ import {
 import type { BlindItem, HigherItem, PlayProgress } from './lib/play';
 import { anchorYear, toPriceBasis } from './lib/price';
 import { dataSourceLine } from './lib/sources';
+import { getThemePalette, loadTheme, saveTheme } from './lib/theme';
+import type { Theme } from './lib/theme';
 import { loadState, shareUrl, writeState } from './lib/url';
 import { buildMatchVariants } from './lib/variants';
 import type { CompareMode, FeatureCollection, GeoFeature, Region, ViewMode } from './lib/types';
@@ -207,28 +216,33 @@ export default function App() {
     challengeScore: number | null;
   } | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [tooltipPos, setTooltipPos] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  } | null>(null);
+  const [theme, setTheme] = useState<Theme>(loadTheme);
+  const palette = getThemePalette(theme);
   const [progress, setProgress] = useState<PlayProgress>(() => loadProgress());
 
-  /**
-   * 量出「舞台里能给画布留多宽」，写进 `--map-max`。
-   *
-   * 地图是宽高比固定的东西（1000:520），高度得跟着可用高度走：
-   * 窗口矮的时候不缩窄，地图就会压到页脚上（1366x768 实测压掉 49px，
-   * 页脚的字直接画在地图上，读不了）。
-   * 页脚的高度是动态的（数据来源那段展开时最宽），所以这里不写死数字，
-   * 量出来再算。用 ResizeObserver 跟着窗口与视图变化重算，
-   * 写的是 CSS 变量，不触发 React 重渲染。
-   * ⚠️ 用 useLayoutEffect 而不是 useEffect：后者在首帧**之后**才跑，
-   * 页面会先按兜底的 1180 宽画一帧、再跳到真尺寸（看着像闪了一下）。
-   */
+  useEffect(() => {
+    saveTheme(theme);
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
+
   useLayoutEffect(() => {
     const inner = document.querySelector<HTMLElement>('.stage-inner');
     const aspect = VIEW_ASPECT[view];
     if (!inner || !aspect) return;
     const update = () => {
-      const cap = inner.querySelector<HTMLElement>('.stage-caption');
-      // 可用高度 = 舞台内容区 - 上下留白 - 图注 - 间隙 - 画布自己的内边距
-      const avail = inner.clientHeight - 28 - (cap ? cap.offsetHeight + 10 : 0) - 22;
+      const cap = inner.querySelector<HTMLElement>('.view-caption');
+      const avail = inner.clientHeight - 24 - (cap ? cap.offsetHeight + 10 : 0);
       inner.style.setProperty('--map-max', `${Math.max(360, Math.floor(avail * aspect))}px`);
     };
     update();
@@ -238,29 +252,34 @@ export default function App() {
   }, [view]);
 
   /**
-   * 分享菜单：点外面或按 Esc 收起。
-   *
-   * 以前只能再点一次「分享」才关得掉——鼠标用户还能忍，键盘用户直接被卡住。
-   * ⚠️ **关闭菜单的那一下不能穿透到页面**：实测点地图空白处收起菜单，
-   * 同一次点击会落到地图上的国家路径，把「河南」悄悄换成「巴拉圭」。
-   * 所以在捕获阶段把这一下吃掉；但**要放行 `<a>`**——导出会临时创建一个
-   * `<a download>` 并 `.click()`，一起拦掉的话会出现「已导出」却没有文件。
+   * 浮层（分享菜单 / 地区选择器 / 口径来源弹窗）：点外面或按 Esc 收起。
+   * ⚠️ 捕获阶段关闭时必须放行 `<a>`（导出会创建临时 `<a download>` 并 `.click()`）。
    */
   useEffect(() => {
-    if (!shareOpen) return;
+    if (!shareOpen && !pickerOpen && !sourcesOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShareOpen(false);
+      if (e.key === 'Escape') {
+        setShareOpen(false);
+        setPickerOpen(false);
+        setSourcesOpen(false);
+      }
     };
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement | null;
-      if (!t || t.closest('.share-wrap')) return;
+      if (!t) return;
       if (t.closest('a')) {
         setShareOpen(false);
+        setPickerOpen(false);
         return;
       }
-      e.stopPropagation();
-      e.preventDefault();
-      setShareOpen(false);
+      if (shareOpen && !t.closest('.share-wrap')) {
+        e.stopPropagation();
+        e.preventDefault();
+        setShareOpen(false);
+      }
+      if (pickerOpen && !t.closest('.picker-anchor')) {
+        setPickerOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     document.addEventListener('click', onClick, true);
@@ -268,7 +287,7 @@ export default function App() {
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('click', onClick, true);
     };
-  }, [shareOpen]);
+  }, [shareOpen, pickerOpen, sourcesOpen]);
   /** 用户是否已经动过选择（用于区分「第一次点击」和「继续多选」） */
   const touchedRef = useRef(false);
   /**
@@ -381,11 +400,13 @@ export default function App() {
       // 同上
     }
   };
-  /** 宽屏才默认展开数据来源（窄屏先给结论） */
-  const [wide] = useState(() =>
-    typeof window === 'undefined' ? true : window.innerWidth >= 1080
-  );
-  const [sourcesOpen, setSourcesOpen] = useState(wide);
+  /** 宽屏与否仅作参考；数据来源统一收进浮层，释放地图高度 */
+  useEffect(() => {
+    // 切换视图时收起浮层选择器与悬停提示
+    setPickerOpen(false);
+    setHoveredId(null);
+    setTooltipPos(null);
+  }, [view]);
 
   /**
    * 加载分两波，别一次把 700 多 KB 全等齐才渲染。
@@ -558,7 +579,8 @@ export default function App() {
           zh: r.zh,
           value: metricValue(r, metric),
           kind: r.kind,
-          parentName: r.parentName
+          parentName: r.parentName,
+          geoId: r.geometryId
         }))
         .filter((x) => x.value > 0),
     [countries, regions, metric]
@@ -1747,14 +1769,7 @@ export default function App() {
     setVariantIndex((i) => (i + 1) % variants.length);
   };
 
-  /** 把焦点送到选择器：图注上的「换个地方」不该偷偷随机换一个 */
-  const focusPicker = () => {
-    const picker = document.querySelector('.picker');
-    picker?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    window.setTimeout(() => {
-      document.querySelector<HTMLInputElement>('.picker .search')?.focus({ preventScroll: true });
-    }, 350);
-  };
+  /** 换个地方：直接打开顶部地区选择器浮层并聚焦搜索框 */
 
   /** 随机一题：随机抽一个地区 + 一个指标 + 一套口径 */
   const randomQuestion = () => {
@@ -1879,63 +1894,54 @@ export default function App() {
     if (view === 'play') return [];
     if (view === 'rank') {
       return [
-        { label: '这次对照出来的', color: PALETTE.matchedLow },
-        { label: '当前选中的', color: PALETTE.source },
-        { label: '其余对象', color: '#3a5f9e' }
+        { label: '这次对照出来的', color: palette.matchedLow },
+        { label: '当前选中的', color: palette.source },
+        { label: '其余对象', color: palette.rankOtherBar }
       ];
     }
     if (view === 'square') {
-      // 世界 → 地方时方形图高亮的是参照的那个国家（对照出来的省/州不在图上），
-      // 图例得跟着改，否则说着一件图上根本没有的事。
-      // 方形图的对照色是个由大到小的黄→红渐变，图例不能只画黄块：
-      // 默认的 72 个小国全是红的，读者会以为图例在说另一组格子。
-      const matched = `linear-gradient(90deg, ${PALETTE.matchedLow}, ${PALETTE.matchedHigh})`;
+      const matched = `linear-gradient(90deg, ${palette.matchedLow}, ${palette.matchedHigh})`;
       return isRegionMode
         ? [
             { label: '这次对照出来的对象', color: matched },
-            { label: '其余国家与地区', color: '#3b4e79' }
+            { label: '其余国家与地区', color: palette.squareUnmatchedStart }
           ]
         : [
             { label: '这轮对照的参照国家', color: matched },
-            { label: '其余国家与地区', color: '#3b4e79' }
+            { label: '其余国家与地区', color: palette.squareUnmatchedStart }
           ];
     }
     if (view === 'bracket') {
       return twoSources
         ? [
-            { label: sourceSelected[0].zh, color: PALETTE.source },
-            { label: sourceSelected[1].zh, color: PALETTE.source2 }
+            { label: sourceSelected[0].zh, color: palette.source },
+            { label: sourceSelected[1].zh, color: palette.source2 }
           ]
         : [];
     }
-    // 地图 / 地球
-    // ⚠️ **世界 → 地方要用另一套说法**：图上亮的是「凑出来的省/州」，
-    // 参照物是国家（整个美国被涂成青绿，里面几块州是橙黄）。
-    // 还写「等价对象 / 参照地区」，读者对不上图上那一堆州——
-    // 「美国被画成黄绿相间的拼布，图例解释不了」就是这么来的。
     if (!isRegionMode) {
       return [
-        { label: '凑出它的省/州（由小到大）', color: PALETTE.matchedLow },
-        { label: '其中最大的几个', color: PALETTE.matchedHigh },
+        { label: '凑出它的省/州（由小到大）', color: palette.matchedLow },
+        { label: '其中最大的几个', color: palette.matchedHigh },
         ...(twoSources
           ? [
-              { label: sourceSelected[0].zh, color: PALETTE.source },
-              { label: sourceSelected[1].zh, color: PALETTE.source2 }
+              { label: sourceSelected[0].zh, color: palette.source },
+              { label: sourceSelected[1].zh, color: palette.source2 }
             ]
-          : [{ label: sourceLabel, color: PALETTE.source }])
+          : [{ label: sourceLabel, color: palette.source }])
       ];
     }
     return [
-      { label: '等价对象（由小到大）', color: PALETTE.matchedLow },
-      { label: '其中最大的几个', color: PALETTE.matchedHigh },
+      { label: '等价对象（由小到大）', color: palette.matchedLow },
+      { label: '其中最大的几个', color: palette.matchedHigh },
       ...(twoSources
         ? [
-            { label: sourceSelected[0].zh, color: PALETTE.source },
-            { label: sourceSelected[1].zh, color: PALETTE.source2 }
+            { label: sourceSelected[0].zh, color: palette.source },
+            { label: sourceSelected[1].zh, color: palette.source2 }
           ]
-        : [{ label: '参照地区', color: PALETTE.source }])
+        : [{ label: '参照地区', color: palette.source }])
     ];
-  }, [view, sourceSelected, isRegionMode, sourceLabel]);
+  }, [view, sourceSelected, isRegionMode, sourceLabel, palette]);
 
   /** 排行榜：把对象按当前指标排开，选中的那条高亮。
       它给的是名次卡给不了的东西——前后邻居到底有多大。 */
@@ -1969,32 +1975,27 @@ export default function App() {
         id: geoId,
         label: item.zh,
         gdp: item.value,
-        color: mixColor(PALETTE.matchedLow, PALETTE.matchedHigh, t)
+        color: mixColor(palette.matchedLow, palette.matchedHigh, t)
       });
     });
     return m;
-  }, [match, puzzle, isRegionMode, regionById, puzzlePool]);
+  }, [match, puzzle, isRegionMode, regionById, puzzlePool, palette]);
 
   /**
    * 参照物的颜色：第一个青、第二个紫。
-   *
-   * 两个地方对比时，地图上两个都得看得见，还得能分清谁是谁——一种颜色画两个
-   * 形状，读者只能靠位置猜。颜色只有两种，第三个参照物就复用青色。
-   * 两种颜色分不出区别时（两个参照物落在同一块地面上，同一份几何），
-   * 宁可退回一种颜色，也不要画一个看不出来的「区分」。
    */
   const sourceColors = useMemo(() => {
     const geoIds = new Set(sourceSelected.map((r) => r.geometryId));
-    if (sourceSelected.length > 1 && geoIds.size < sourceSelected.length) return [PALETTE.source];
-    return sourceSelected.map((_, i) => (i % 2 === 1 ? PALETTE.source2 : PALETTE.source));
-  }, [sourceSelected]);
+    if (sourceSelected.length > 1 && geoIds.size < sourceSelected.length) return [palette.source];
+    return sourceSelected.map((_, i) => (i % 2 === 1 ? palette.source2 : palette.source));
+  }, [sourceSelected, palette]);
 
   /** 几何 id → 颜色（中国小图这类按 id 上色的地方要用） */
   const sourceColorMap = useMemo(() => {
     const m = new Map<string, string>();
-    sourceSelected.forEach((r, i) => m.set(r.geometryId, sourceColors[i] ?? PALETTE.source));
+    sourceSelected.forEach((r, i) => m.set(r.geometryId, sourceColors[i] ?? palette.source));
     return m;
-  }, [sourceSelected, sourceColors]);
+  }, [sourceSelected, sourceColors, palette]);
 
   const globeSources = useMemo(() => {
     const m = new Map<string, { id: string; label: string; gdp?: number; color: string }>();
@@ -2004,20 +2005,13 @@ export default function App() {
           id: r.geometryId,
           label: r.zh,
           gdp: r.gdpUsd,
-          color: sourceColors[i] ?? PALETTE.source
+          color: sourceColors[i] ?? palette.source
         });
       });
     }
     return m;
-  }, [isRegionMode, sourceSelected, sourceColors]);
+  }, [isRegionMode, sourceSelected, sourceColors, palette]);
 
-  /**
-   * 参照物在 2D 地图上的高亮。
-   *
-   * 之前完全没传，地图上分不出「我选的是哪个」和「它等于哪些」——
-   * 选德州，51 个州长得一模一样；选日本的县，那个县连轮廓都不画。
-   * 现在：地方→世界时在细分层里标出来（青色），世界→地方时在国家层里标出来。
-   */
   const sourceSubHighlights = useMemo(() => {
     if (!isRegionMode) return [];
     return sourceSelected.map((r, i) => ({
@@ -2025,9 +2019,9 @@ export default function App() {
       rank: i,
       label: r.zh,
       value: r.gdpUsd,
-      color: sourceColors[i] ?? PALETTE.source
+      color: sourceColors[i] ?? palette.source
     }));
-  }, [isRegionMode, sourceSelected, sourceColors]);
+  }, [isRegionMode, sourceSelected, sourceColors, palette]);
 
   const sourceCountryHighlights = useMemo(() => {
     if (isRegionMode) return [];
@@ -2036,9 +2030,9 @@ export default function App() {
       rank: i,
       label: r.zh,
       value: r.gdpUsd,
-      color: sourceColors[i] ?? PALETTE.source
+      color: sourceColors[i] ?? palette.source
     }));
-  }, [isRegionMode, sourceSelected, sourceColors]);
+  }, [isRegionMode, sourceSelected, sourceColors, palette]);
 
   // ---------- 地球仪：世界国家 + 省/州合为一层 ----------
   const globePolygons = useMemo<FeatureCollection | null>(() => {
@@ -2076,7 +2070,7 @@ export default function App() {
       for (const item of top) {
         const end = centroidOfWorld(item.id);
         if (!end) continue;
-        out.push({ start, end, color: mixColor(PALETTE.matchedLow, PALETTE.matchedHigh, 0.45) });
+        out.push({ start, end, color: mixColor(palette.matchedLow, palette.matchedHigh, 0.45) });
       }
     } else {
       const source = sourceSelected[0];
@@ -2086,11 +2080,11 @@ export default function App() {
         const geoId = regionById.get(item.id)?.geometryId ?? item.id;
         const end = centroidOfRegion(geoId);
         if (!end) continue;
-        out.push({ start, end, color: PALETTE.source });
+        out.push({ start, end, color: palette.source });
       }
     }
     return out;
-  }, [match, isRegionMode, world, china, sourceSelected, regionById, featureById]);
+  }, [match, isRegionMode, world, china, sourceSelected, regionById, featureById, palette]);
 
   const handleCopyLink = () => {
     setToast('正在复制链接…');
@@ -2227,8 +2221,6 @@ export default function App() {
       }));
       await exportShareCard({
         svg,
-        // 拼图模式下图上亮的是玩家自己挑的国家，标题再说「这 72 个国家加起来……」
-        // 就是句对不上的话（实测导出的卡片写着 72 个国家，图上只有挑的那几个）。
         title: puzzle
           ? `凑一凑：${puzzle.label}`
           : sourceSelected[0]?.kind === 'country'
@@ -2238,7 +2230,8 @@ export default function App() {
         caption: exportCopy.captionText ?? undefined,
         facts,
         footnote: exportSourceLine,
-        fileName: 'gdp-map-card.png'
+        fileName: 'gdp-map-card.png',
+        theme
       });
       setToast('分享卡已导出');
       setShareOpen(false);
@@ -2257,9 +2250,6 @@ export default function App() {
        */
       await exportPng({
         svg,
-        // ⚠️ 标题只放**主体**（「广东省」），结论另起一行。
-        // 以前这里写的是整句结论（「广东省 ≈ 72 个国家之和」），
-        // 下面又来一行结论——同一句话说两遍。
         title: puzzle ? `凑一凑：${puzzle.label}` : sourceSelected.length ? sourceLabel : 'GDP 等价地图',
         headline: exportCopy.conclusion ?? undefined,
         caption: exportCopy.captionText ?? undefined,
@@ -2272,7 +2262,8 @@ export default function App() {
             : '选择一个地区开始',
         footnote: exportSourceLine,
         fileName: 'gdp-map@3x.png',
-        scale: 3
+        scale: 3,
+        theme
       });
       setToast('高清图已导出');
       setShareOpen(false);
@@ -2342,7 +2333,8 @@ export default function App() {
           };
         },
         fileName: `gdp-map-${years[0]}-${years[years.length - 1]}.gif`,
-        onProgress: (done, total) => setToast(`正在生成动图… ${done}/${total}`)
+        onProgress: (done, total) => setToast(`正在生成动图… ${done}/${total}`),
+        theme
       });
       setToast('动图已导出');
       setShareOpen(false);
@@ -2393,6 +2385,296 @@ export default function App() {
     }));
   }, [isRegionMode, regions, countryById]);
 
+  /** 地图/地球/方形图悬停跟手 Tooltip 处理 */
+  const handleStageHover = useCallback((id: string | null, clientX?: number, clientY?: number) => {
+    setHoveredId(id);
+    if (!id || clientX == null || clientY == null) {
+      setTooltipPos(null);
+      return;
+    }
+    const holder = document.querySelector<HTMLElement>('.stage-inner .map-holder, .stage-inner .globe-wrap');
+    if (!holder) return;
+    const rect = holder.getBoundingClientRect();
+    setTooltipPos({
+      id,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+      w: rect.width,
+      h: rect.height
+    });
+  }, []);
+
+  const tooltipData = useMemo<TooltipData | null>(() => {
+    if (!tooltipPos) return null;
+    const { id, x, y, w, h } = tooltipPos;
+    const activeMetric = puzzle ? puzzle.metric : metric;
+    const activeDef = METRICS[activeMetric];
+
+    // 先检查是否为当前选中的参照对象
+    const src = sourceSelected.find((r) => r.id === id || r.geometryId === id);
+    if (src && !puzzle) {
+      const val = metricValue(src, activeMetric);
+      return {
+        id,
+        name: src.zh,
+        roleLabel: '参照地区',
+        valueText: val > 0 ? activeDef.format(val) : undefined,
+        x,
+        y,
+        containerW: w,
+        containerH: h
+      };
+    }
+
+    // 拼图模式中
+    if (puzzle) {
+      const c = puzzlePool.find((r) => r.id === id) ?? allCountries.find((r) => r.id === id);
+      if (!c) return null;
+      const val = metricValue(c, puzzle.metric);
+      const picked = puzzle.picked.includes(id);
+      return {
+        id,
+        name: c.zh,
+        roleLabel: picked ? '已选（点击取消）' : '点击加入拼图',
+        valueText: val > 0 ? activeDef.format(val) : '暂无数据',
+        shareText: val > 0 && puzzle.target > 0 ? `占目标 ${((val / puzzle.target) * 100).toFixed(1)}%` : undefined,
+        x,
+        y,
+        containerW: w,
+        containerH: h
+      };
+    }
+
+    // 正常对照模式：查是否在本轮等价清单里
+    const matchedIdx = (match?.items ?? []).findIndex(
+      (item) => item.id === id || (!isRegionMode && regionById.get(item.id)?.geometryId === id)
+    );
+    if (matchedIdx >= 0 && match) {
+      const item = match.items[matchedIdx];
+      return {
+        id,
+        name: item.zh,
+        roleLabel: `等价第 ${matchedIdx + 1}/${match.count}`,
+        valueText: activeDef.format(item.value),
+        shareText: target > 0 ? `占目标 ${((item.value / target) * 100).toFixed(1)}%` : undefined,
+        hintText: isRegionMode && view === 'map' ? '点击可反查该国对应的省/州' : undefined,
+        x,
+        y,
+        containerW: w,
+        containerH: h
+      };
+    }
+
+    // 普通国家或省/州底图元素
+    const country = countryById.get(id);
+    if (country) {
+      const val = metricValue(country, activeMetric);
+      return {
+        id,
+        name: country.zh,
+        roleLabel: isRegionMode && view === 'map' ? '点击反查' : undefined,
+        valueText: val > 0 ? activeDef.format(val) : undefined,
+        x,
+        y,
+        containerW: w,
+        containerH: h
+      };
+    }
+    const region = regions.find((r) => r.id === id || r.geometryId === id);
+    if (region) {
+      const val = metricValue(region, activeMetric);
+      return {
+        id,
+        name: region.zh,
+        valueText: val > 0 ? activeDef.format(val) : undefined,
+        x,
+        y,
+        containerW: w,
+        containerH: h
+      };
+    }
+    return null;
+  }, [
+    tooltipPos,
+    puzzle,
+    metric,
+    sourceSelected,
+    puzzlePool,
+    allCountries,
+    match,
+    isRegionMode,
+    regionById,
+    target,
+    countryById,
+    regions,
+    view
+  ]);
+
+  /** 擂台 0 门槛开打：当只选了 1 个地方时，推荐 4 个一键对手 */
+  const bracketRivals = useMemo(() => {
+    if (view !== 'bracket' || sourceSelected.length >= 2 || !sourceSelected[0]) return [];
+    const cur = sourceSelected[0];
+    const curVal = metricValue(cur, metric);
+    const pool = sourcePool.filter((r) => r.id !== cur.id && metricValue(r, metric) > 0);
+    if (!pool.length) return [];
+
+    const out: Array<{ tag: string; region: Region }> = [];
+    const used = new Set<string>([cur.id]);
+
+    // 1. 势均力敌（数值最接近）
+    const closestRival = [...pool].sort(
+      (a, b) => Math.abs(metricValue(a, metric) - curVal) - Math.abs(metricValue(b, metric) - curVal)
+    )[0];
+    if (closestRival) {
+      out.push({ tag: '势均力敌', region: closestRival });
+      used.add(closestRival.id);
+    }
+
+    // 2. 跨区对手（不同所属国的最接近者）
+    const crossRival = [...pool]
+      .filter((r) => !used.has(r.id) && r.parentId !== cur.parentId)
+      .sort((a, b) => Math.abs(metricValue(a, metric) - curVal) - Math.abs(metricValue(b, metric) - curVal))[0];
+    if (crossRival) {
+      out.push({ tag: '跨区对手', region: crossRival });
+      used.add(crossRival.id);
+    }
+
+    // 3. 热门强敌（同池前排强将）
+    const starIds = isRegionMode ? ['CN-440000', 'US-06', 'CN-320000', 'EU-DE2', 'JP-13'] : ['USA', 'CHN', 'DEU', 'JPN'];
+    const starRival =
+      starIds.map((id) => pool.find((r) => r.id === id && !used.has(r.id))).find(Boolean) ??
+      [...pool].filter((r) => !used.has(r.id)).sort((a, b) => metricValue(b, metric) - metricValue(a, metric))[0];
+    if (starRival) {
+      out.push({ tag: '热门强敌', region: starRival });
+      used.add(starRival.id);
+    }
+
+    return out;
+  }, [view, sourceSelected, sourcePool, metric, isRegionMode]);
+
+  const pickRandomBracketRival = () => {
+    const cur = sourceSelected[0];
+    if (!cur) return;
+    const pool = sourcePool.filter((r) => r.id !== cur.id && metricValue(r, metric) > 0);
+    if (!pool.length) return;
+    const rival = pool[Math.floor(Math.random() * pool.length)];
+    touchedRef.current = true;
+    setSelected([cur.id, rival.id]);
+  };
+
+  /** 单个最接近处直接跳到擂台 PK（仅在同池对照或世界→地方时可比，地方→世界也可以把该国切过去或提示） */
+  const quickPkClosest = useMemo(() => {
+    if (!closest || !sourceSelected.length || sourceSelected.length >= 2) return undefined;
+    // 当前选了省/州时，从同池中找最接近的省/州作为默认对手；或点击「PK」切到擂台选对手
+    return () => {
+      setView('bracket');
+      setToast(`进入擂台：为 ${sourceSelected[0].zh} 选一个对手开打`);
+    };
+  }, [closest, sourceSelected]);
+
+  /** 探索盲盒快捷按钮（放到指挥条第二行；直接构造避免闭包抓到未加载前的旧数据） */
+  const isYsz =
+    isRegionMode &&
+    metric === 'gdp' &&
+    selected.length === 3 &&
+    ['CN-440000', 'CN-320000', 'CN-330000'].every((id) => selected.includes(id));
+  const isGdVsCa =
+    view === 'bracket' &&
+    selected.length === 2 &&
+    selected.includes('CN-440000') &&
+    selected.includes('US-06');
+
+  const discoveryPresets: DiscoveryPreset[] = [
+    {
+      id: 'random-q',
+      label: '✨ 随机一题',
+      title: '随机抽取一个省/州和指标',
+      onClick: randomQuestion
+    },
+    {
+      id: 'ysz',
+      label: '🔥 粤苏浙联手',
+      title: '广东 + 江苏 + 浙江联手看能比多少国家',
+      active: isYsz,
+      onClick: () => {
+        setMode('region-to-world');
+        setMetric('gdp');
+        setStrategy('over');
+        setSelected(['CN-440000', 'CN-320000', 'CN-330000']);
+        touchedRef.current = true;
+        if (view === 'play') setView('map');
+        setToast('已切换：广东 + 江苏 + 浙江三省联手');
+      }
+    },
+    {
+      id: 'gd-ca',
+      label: '⚔️ 广东 vs 加州',
+      title: '广东和加利福尼亚州在擂台逐项 PK',
+      active: isGdVsCa,
+      onClick: () => {
+        setMode('region-to-world');
+        setMetric('gdp');
+        setSelected(['CN-440000', 'US-06']);
+        setView('bracket');
+        touchedRef.current = true;
+      }
+    },
+    {
+      id: 'daily',
+      label: '📅 今日一地',
+      title: '查看今天的每日推荐地区',
+      onClick: dailyPick
+    },
+    {
+      id: 'puzzle',
+      label: '🧩 玩一局',
+      title: '用最多 3 个国家凑出这个地区的体量',
+      onClick: startPuzzle
+    }
+  ];
+
+  /** 地区选择器里的快捷热门胶囊 */
+  const pickerQuickChips = useMemo<PickerQuickChip[]>(() => {
+    const chips: PickerQuickChip[] = isRegionMode
+      ? ['CN-440000', 'CN-410000', 'CN-320000', 'US-06', 'US-48', 'EU-DE2', 'JP-13']
+          .map((id) => regionById.get(id))
+          .filter((r): r is Region => Boolean(r))
+          .map((r) => ({
+            label: r.zh.replace(/(省|州|自治区|都)$/, ''),
+            active: selected.includes(r.id),
+            onClick: () => {
+              setSelected([r.id]);
+              touchedRef.current = true;
+            }
+          }))
+      : ['USA', 'CHN', 'DEU', 'JPN', 'GBR']
+          .map((id) => countryById.get(id))
+          .filter((c): c is Region => Boolean(c))
+          .map((c) => ({
+            label: c.zh,
+            active: selected.includes(c.id),
+            onClick: () => {
+              setSelected([c.id]);
+              touchedRef.current = true;
+            }
+          }));
+    chips.push({
+      label: '🎲 随机一个',
+      onClick: randomPick
+    });
+    return chips;
+  }, [isRegionMode, countryById, regionById, selected, randomPick]);
+
+  const dailyDoneToday = progress.daily.date === today && progress.daily.done;
+  const puzzleGrade = puzzleScore >= 95 ? 'S' : puzzleScore >= 85 ? 'A' : puzzleScore >= 70 ? 'B' : 'C';
+  const puzzleHitHigh = Boolean(
+    puzzle &&
+      puzzle.done &&
+      puzzle.submitted &&
+      puzzleSum <= puzzle.target &&
+      (puzzleScore >= 90 || (puzzleBest != null && puzzleSum === puzzleBest.sum))
+  );
+
 
 
   // 数据没加载出来（断网、服务器抽风）：整页给一句话 + 一个重试的出口。
@@ -2409,7 +2691,10 @@ export default function App() {
   }
 
   return (
-    <div className={`app ${motionOn ? 'motion-on' : 'motion-off'}${scrubbing ? ' scrubbing' : ''}`}>
+    <div
+      className={`app ${motionOn ? 'motion-on' : 'motion-off'}${scrubbing ? ' scrubbing' : ''}`}
+      data-theme={theme}
+    >
       <header className="topbar">
         <div className="brand">
           <h1>GDP 等价地图</h1>
@@ -2417,25 +2702,6 @@ export default function App() {
         </div>
 
         <div className="controls">
-          <div className="segmented" role="tablist" aria-label="对比方向">
-            <button
-              type="button"
-              className={mode === 'region-to-world' ? 'active' : ''}
-              onClick={() => switchMode('region-to-world')}
-              title="地方 → 世界：选一个省/州，看它相当于哪些国家"
-            >
-              地方 → 世界
-            </button>
-            <button
-              type="button"
-              className={mode === 'world-to-region' ? 'active' : ''}
-              onClick={() => switchMode('world-to-region')}
-              title="世界 → 地方：选一个国家，看它相当于哪些省/州"
-            >
-              世界 → 地方
-            </button>
-          </div>
-
           <div className="segmented" role="tablist" aria-label="视图">
             <button
               type="button"
@@ -2465,15 +2731,6 @@ export default function App() {
             </button>
             <button
               type="button"
-              className={view === 'bracket' ? 'active' : ''}
-              onClick={() => setView('bracket')}
-              disabled={Boolean(puzzle)}
-              title="擂台：选两个地方逐项 PK，看谁大"
-            >
-              擂台
-            </button>
-            <button
-              type="button"
               className={view === 'rank' ? 'active' : ''}
               onClick={() => setView('rank')}
               disabled={Boolean(puzzle)}
@@ -2483,24 +2740,46 @@ export default function App() {
             </button>
             <button
               type="button"
-              className={view === 'play' ? 'active' : ''}
-              onClick={() => setView('play')}
+              className={view === 'bracket' ? 'active' : ''}
+              onClick={() => setView('bracket')}
               disabled={Boolean(puzzle)}
-              title="玩法：每日挑战、Higher/Lower、盲猜轮廓、经济护照"
+              title="擂台：选两个地方逐项 PK，看谁大"
             >
-              玩法
+              擂台
             </button>
           </div>
 
+          <button
+            type="button"
+            className={`play-entry-btn${view === 'play' ? ' active' : ''}`}
+            onClick={() => setView('play')}
+            disabled={Boolean(puzzle)}
+            title="每日挑战、Higher/Lower、盲猜轮廓、经济护照"
+          >
+            <span aria-hidden="true">🎮</span>
+            <span>挑战玩法</span>
+            {!dailyDoneToday ? (
+              <i className="play-dot" aria-label="今日挑战待完成" />
+            ) : progress.daily.streak > 0 ? (
+              <span className="play-streak">🔥{progress.daily.streak}</span>
+            ) : null}
+          </button>
         </div>
 
-        {/* 分享按钮跟「复制链接」放在顶栏最外层：手机上让它们跟标题挤在同一行，
-            把竖排空间让给地图和结论 */}
         <div className="header-actions">
-          <button type="button" className="ghost-btn" onClick={handleCopyLink}>
+          <button
+            type="button"
+            className="ghost-btn theme-btn"
+            onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+            aria-label={theme === 'light' ? '切换到暗夜星图主题' : '切换到昼间图鉴主题'}
+            title={theme === 'light' ? '切换到暗夜星图主题' : '切换到昼间图鉴主题'}
+          >
+            <span aria-hidden="true">{theme === 'light' ? '🌙' : '☀️'}</span>
+            <span className="theme-label">{theme === 'light' ? '暗夜' : '昼间'}</span>
+          </button>
+          <button type="button" className="ghost-btn copy-link-btn" onClick={handleCopyLink}>
             复制链接
           </button>
-          {/* 源码入口：一个图标按钮就够，占的地方越小越好（窄屏顶栏本来就挤） */}
           <a
             className="ghost-btn icon-btn"
             href={REPO_URL}
@@ -2526,7 +2805,6 @@ export default function App() {
                   <b>复制链接</b>
                   <span>对方打开就是同一张图</span>
                 </button>
-                {/* 玩视图里没有地图可导，成绩分享在卡片和拼图面板里 */}
                 {view === 'play' ? null : (
                   <>
                     <button type="button" onClick={handleExportCard}>
@@ -2537,8 +2815,6 @@ export default function App() {
                       <b>下载高清图</b>
                       <span>横版 3600px 宽</span>
                     </button>
-                    {/* 拼图模式下画面不会随年份变（亮的是玩家挑的那几个国家），
-                        只有一年数据的对象也没有「怎么变」——给一个不动的动图是骗人。 */}
                     {puzzle || yearFrom === yearTo ? null : (
                       <button type="button" onClick={handleExportGif}>
                         <b>下载动图</b>
@@ -2553,536 +2829,80 @@ export default function App() {
         </div>
       </header>
 
-      <div className="layout">
-        <aside className={`sidebar${view === 'play' ? ' play-sidebar' : ''}`}>
-          <section className="strategy">
-            <div className="picker-head">
-              <h2>{view === 'play' ? 'Higher / Lower 用哪个指标' : '比哪个方面'}</h2>
-            </div>
-            <div className="metric-options" role="radiogroup" aria-label="对比指标">
-              {METRIC_ORDER.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="radio"
-                  aria-checked={metric === m}
-                  className={`metric-btn${metric === m ? ' active' : ''}`}
-                  onClick={() => switchMetric(m)}
-                >
-                  {METRICS[m].label}
-                </button>
-              ))}
-            </div>
-            <p className="picker-hint">
-              {view === 'play'
-                ? '盲猜和护照不受这里影响；每日挑战的指标由当天题目决定。'
-                : isRegionMode
-                  ? METRIC_HINT[metric]
-                  : (METRIC_HINT_REVERSE[metric] ?? METRIC_HINT[metric])}
-            </p>
-          </section>
-
-          <section className="compare-panel">
-            <div className="picker-head">
-              <h2>{isRegionMode ? '拿哪些国家来凑' : '拿哪些省/州来凑'}</h2>
-            </div>
-            {additive ? (
-              <div className="choice-list" role="radiogroup" aria-label="对照方式">
-                {strategyPreviews.map((opt) => {
-                  const active = effectiveStrategy === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      className={`choice${active ? ' active' : ''}`}
-                      onClick={() => setStrategy(opt.id)}
-                      title={opt.hint}
-                    >
-                      <span className="choice-title">{opt.label}</span>
-                      <span className="choice-preview" title={opt.preview}>{opt.preview}</span>
-                      {active ? <span className="choice-hint">{opt.hint}</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="choice-list">
-                <div className="choice active static">
-                  <span className="choice-title">{STRATEGY_LABEL.nearest}</span>
-                  <span className="choice-preview" title={strategyPreviews[0]?.preview ?? ''}>
-                    {strategyPreviews[0]?.preview ?? '—'}
-                  </span>
-                  <span className="choice-hint">{metricDef.label}不能相加，只能跟单个对象比。</span>
-                </div>
-              </div>
-            )}
-            {isRegionMode ? (
-              <label className="toggle inline">
-                <input
-                  type="checkbox"
-                  checked={ignoreMicro}
-                  onChange={(e) => setIgnoreMicro(e.target.checked)}
-                />
-                <span>忽略微型经济体（人口不足 100 万）</span>
-              </label>
-            ) : null}
-          </section>
-
-          {/*
-            年份条：以前藏在「更多选项」里，要展开才看得见「▶ 播放」——
-            可它直接决定结论是哪一年的（面板里那句「在 2024 年的 189 个经济体里排第 22 位」）。
-            所以提到结论卡正下方，直接露出来。
-          */}
-          <section className="year-panel">
-            <div className="picker-head">
-              <h2>{isRegionMode ? '拿哪一年的世界来比' : '拿哪一年的国家来比'}</h2>
-              <span className="year-tools">
-                <button
-                  type="button"
-                  className={playing ? 'play-btn on' : 'play-btn'}
-                  onClick={togglePlay}
-                  aria-pressed={playing}
-                  title={
-                    selectableYears.length < 2
-                      ? '只有一年数据，没有可播的年份'
-                      : `从 ${yearFrom} 年播到 ${yearTo} 年，看这个地方的体量怎么变`
+      <div className={`layout${view === 'play' ? ' is-play' : ''}`}>
+        <main className="stage">
+          <CommandBar
+            view={view}
+            mode={mode}
+            metric={metric}
+            sourceLabel={sourceLabel}
+            selectedCount={sourceSelected.length}
+            sourceColor={sourceColors[0] ?? palette.source}
+            pickerOpen={pickerOpen}
+            onTogglePicker={() => setPickerOpen((v) => !v)}
+            onSwitchMode={switchMode}
+            onSwitchMetric={switchMetric}
+            puzzleActive={Boolean(puzzle)}
+            variantInfo={
+              !puzzle && variants.length > 1
+                ? {
+                    label: activeVariant?.label ?? '原版组合',
+                    isOriginal: !activeVariant || activeVariant.key === 'original',
+                    onCycle: cycleVariant
                   }
-                  disabled={!historyReady || Boolean(puzzle) || selectableYears.length < 2}
-                >
-                  {playing ? '⏸ 暂停' : '▶ 播放'}
-                </button>
-                <span className="year-now">{worldYear}</span>
-                {/* 最后一年的数据是 IMF 的**预测值**（不是实际值）。
-                    拨到那一年、或者「▶ 播放」播到底，结论就建立在预测上了——
-                    界面上得说一声，不然读的人会当成实际数字。
-                    ⚠️ 预测年只有 2025（`yearToText` = 数据里世界侧的末年）；
-                    省/州侧的末年（河南 2024）是实际数，别标错。 */}
-                {worldYear === Number(yearToText) ? <span className="year-flag">预测值</span> : null}
-              </span>
-            </div>
-            <input
-              className="year-slider"
-              type="range"
-              min={yearFrom}
-              max={yearTo}
-              step={1}
-              value={worldYear}
-              onChange={(e) => setYear(Number(e.target.value))}
-              /* ⚠️ 按住拖动时把过渡关掉（.app.scrubbing）：
-                  0.55s 的颜色过渡会追不上滑块，地图看着是糊的。
-                  松手就恢复——点刻度、换指标仍然是「滑过去」的。 */
-              onPointerDown={() => setScrubbing(true)}
-              onPointerUp={() => setScrubbing(false)}
-              onPointerCancel={() => setScrubbing(false)}
-              onBlur={() => setScrubbing(false)}
-              aria-label="国家数据年份"
-              disabled={!historyReady || Boolean(puzzle)}
-            />
-            <div className="year-ticks">
-              {yearTicks.map((y) => (
-                <button
-                  key={y}
-                  type="button"
-                  onClick={() => setYear(y)}
-                  disabled={!historyReady || Boolean(puzzle)}
-                >
-                  {y}
-                </button>
-              ))}
-            </div>
-            {/* ⚠️ 历史数据没到之前，年份控件是禁用的——那一年的值还没到，
-                拨过去只会得到「0 个国家」这种空结论。
-                所以得说清楚在等什么，不然用户以为滑块坏了。 */}
-            {!historyReady ? (
-              <p className={`picker-hint${historyError ? ' year-error' : ''}`}>
-                {historyError ?? (
-                  <>
-                    <span className="spinner" aria-hidden="true" />
-                    正在加载历史数据（省/州与世界侧的往年数值）…
-                  </>
-                )}
-              </p>
-            ) : null}
-            {puzzle ? (
-              <p className="picker-hint">拼一局时年份固定，结束这一局再拨年份。</p>
-            ) : null}
-            <p className="picker-hint">
-              {!metricDef.variesByYear ? (
-                <>
-                  {metricDef.label}不随年份变化，年份固定为 {dataset?.meta.defaultYear ?? '2024'} 年。
-                </>
-              ) : yearRangeNote ? (
-                <>
-                  {yearRangeNote}
-                  {canBrowseYears ? '。往前拨能看出「这个地方放在当年是什么水平」。' : '。'}
-                </>
-              ) : canBrowseYears ? (
-                <>国家和省/州都按同一年的数据比：往前拨能看出「这个地方放在当年是什么水平」。</>
-              ) : null}
-            </p>
-            <details className="more">
-              <summary>这些数字是哪来的</summary>
-              <p className="picker-hint">
-                1990 年起是 IMF WEO（{yearToText} 为预测值），1960–1989 是世界银行口径；
-                省/州用自己那年的数据（中国省级 2000–2024、美国各州 1997–2025、
-                欧盟一级区 2000–2024、日本府县 2023）。
-                1960 年以前只有麦迪逊项目的「估算」，而省/州在那些年份没有统计，
-                那些年份不发布。
-                中国省级的早期数据来自不同版年鉴，经济普查修订会让相邻年份出现口径断点
-                （例如北京 2000→2001）。
-              </p>
-            </details>
-          </section>
-
-          <RegionPicker
-            // 换方向时重建：否则上一次搜的词还留在框里，列表看着像空的
-            key={mode}
-            title={isRegionMode ? '选择一个省 / 州 / 地区' : '选择一个国家'}
-            hint={
-              isRegionMode
-                ? additive
-                  ? '中国的省级行政区、美国的州、欧洲的一级区、日本的都道府县都有经济总量，可以直接跟世界比；多选会先加总。'
-                  : '这些省/州都有经济总量。人均与密度不能相加，所以只能选一个。'
-                : '选一个国家，看它相当于哪些省/州加起来（可以从全世界的省/州里凑，不限于本国）。'
+                : null
             }
-            metric={metricDef}
-            items={pickerPool}
-            // 数据还没到的时候，列表是空的——那不是「没匹配到」，是「还在加载」
-            emptyLabel={dataset ? '没有匹配的地区' : '加载中…'}
-            searchPlaceholder={
-              isRegionMode
-                ? '搜索：广东 / guangdong / gd / Texas'
-                : '搜索：美国 / USA / 德国 / Germany'
-            }
-            groups={pickerGroups}
-            selected={selected}
-            onToggle={toggle}
-            onClear={() => setSelected([])}
-            multi={isRegionMode && additive}
-          />
-
-          {/* 拼图时藏掉「换换口味」：里面的随机/今日按钮会换掉参照物，
-              而这一局的目标已经按开局那一年算好了（规则 #15 同一个理由） */}
-          {puzzle ? null : (
-          <section className="quick-panel">
-            <div className="picker-head">
-              <h2>换换口味</h2>
-            </div>
-            <div className="quick-row">
-              {isRegionMode ? (
-                <>
-                  {['CN-440000', 'CN-410000', 'US-06', 'US-48'].map((id) => {
-                    const r = regionById.get(id);
-                    if (!r) return null;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        className={`chip${selected.includes(id) ? ' active' : ''}`}
-                        onClick={() => setSelected([id])}
-                      >
-                        {r.zh.replace(/(省|州|自治区)$/, '')}
-                      </button>
-                    );
-                  })}
-                </>
-              ) : null}
-              <button type="button" className="chip ghost" onClick={randomPick}>
-                随机换个地方
-              </button>
-              <button type="button" className="chip ghost" onClick={randomQuestion}>
-                随机一题
-              </button>
-              <button type="button" className="chip ghost" onClick={dailyPick}>
-                今日一地
-              </button>
-              <button type="button" className="chip ghost" onClick={startPuzzle}>
-                玩一局
-              </button>
-            </div>
-          </section>
-          )}
-
-          {puzzle ? (
-            <section className="puzzle">
-              <h3>凑一凑：{puzzle.label}</h3>
-              {puzzle.daily ? <p className="puzzle-daily">每日挑战 · {puzzle.daily}</p> : null}
-              {puzzle.challengeScore != null ? (
-                <p className="puzzle-challenge">
-                  好友的挑战：对方 {puzzle.challengeScore} 分
-                  {puzzle.submitted
-                    ? ` · 你 ${puzzleScore} 分（${
-                        puzzleScore >= puzzle.challengeScore ? '超过' : '还差'
-                      } ${Math.abs(puzzleScore - puzzle.challengeScore)} 分）`
-                    : ''}
-                </p>
-              ) : null}
-              <p className="picker-hint puzzle-map-hint">
-                在地图上点最多 {PUZZLE_MAX} 个国家，合计不能超过目标，越接近越好。
-              </p>
-              {/* 窄屏上地图只有 180 来像素高，国家小到点不中（葡萄牙实测只有 3px），
-                  所以手机上一份可以点的清单顶上——宽屏仍是地图点选。 */}
-              <p className="picker-hint puzzle-pick-hint">
-                从下面的清单里选最多 {PUZZLE_MAX} 个国家，合计不能超过目标，越接近越好。
-                {/* ⚠️ 清单在手机上只有 260px 高，一次露 7 行，
-                    不说总数的话用户以为就这 7 个可选——
-                    而真正要凑到目标的那几个小国往往在下面。 */}
-                <span className="puzzle-pick-count">（共 {puzzleChoices.length} 个候选，可往下滚）</span>
-              </p>
-              {puzzleChoices.length ? (
-                <div className="puzzle-pick">
-                  {puzzleChoices.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      data-id={c.id}
-                      className={`picker-item${puzzle.picked.includes(c.id) ? ' active' : ''}`}
-                      onClick={() => togglePicked(c.id)}
-                      aria-pressed={puzzle.picked.includes(c.id)}
-                    >
-                      {/* 勾选位：picker-item 的网格是「勾 | 名字 | 数值」三列，
-                          少这一格的话名字会掉进 18px 的勾选列里 */}
-                      <span className="mark" aria-hidden="true">
-                        {puzzle.picked.includes(c.id) ? '✓' : ''}
-                      </span>
-                      <span className="picker-name">{c.zh}</span>
-                      <span className="picker-gdp">{METRICS[puzzle.metric].short(c.value)}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              <div className="puzzle-meter">
-                <div className="puzzle-bar">
-                  <span
-                    style={{
-                      width: `${Math.min(100, (puzzleSum / puzzle.target) * 100).toFixed(1)}%`,
-                      background: puzzleSum > puzzle.target ? '#ef4d4d' : undefined
-                    }}
+            presets={discoveryPresets}
+            captionLead={puzzleCaption || !headline ? null : titleValueText(headline, sourceLabel)}
+            captionText={puzzleCaption ?? caption}
+            showMapClickHint={view === 'map' && isRegionMode && !puzzle}
+            pickerPopover={
+              pickerOpen ? (
+                <div className="picker-popover" role="dialog" aria-label="选择地区或国家">
+                  <RegionPicker
+                    key={mode}
+                    title={isRegionMode ? '选择一个省 / 州 / 地区' : '选择一个国家'}
+                    hint={
+                      isRegionMode
+                        ? additive
+                          ? '包含中国省、美国州、欧洲一级区、日本府县；多选会自动加总。'
+                          : '人均与密度不能相加，只能单选一个地区。'
+                        : '选一个国家，看它相当于哪些省/州加起来（可以从全世界的省/州里凑，不限于本国）。'
+                    }
+                    metric={metricDef}
+                    items={pickerPool}
+                    emptyLabel={dataset ? '没有匹配的地区' : '加载中…'}
+                    searchPlaceholder={
+                      isRegionMode
+                        ? '搜索：广东 / guangdong / gd / Texas'
+                        : '搜索：美国 / USA / 德国 / Germany'
+                    }
+                    groups={pickerGroups}
+                    selected={selected}
+                    onToggle={toggle}
+                    onClear={() => setSelected([])}
+                    multi={isRegionMode && additive}
+                    autoFocus={pickerOpen}
+                    onClose={() => setPickerOpen(false)}
+                    quickChips={pickerQuickChips}
                   />
                 </div>
-                <div className="puzzle-nums">
-                  <span>
-                    已选 {puzzle.picked.length}/{PUZZLE_MAX} · 合计 {METRICS[puzzle.metric].short(puzzleSum)}
-                  </span>
-                  <span>目标 {METRICS[puzzle.metric].short(puzzle.target)}</span>
-                </div>
-              </div>
-              {/* 越线了就是输了：规则写着「合计不能超过目标」，
-                  所以越线的那一刻就得说——不能等凑满 3 个才说，
-                  那时进度条早就满格，用户还以为自己领先着。 */}
-              {puzzleSum > puzzle.target ? (
-                <p className="puzzle-over">
-                  超了 {METRICS[puzzle.metric].short(puzzleSum - puzzle.target)}
-                  {puzzle.done ? '，这局没成功' : ' —— 取消一个再试'}
-                </p>
-              ) : puzzle.done && puzzleBest ? (
-                <p className="puzzle-win">
-                  {puzzleSum === puzzleBest.sum
-                    ? '满分！和最优解一样'
-                    : `还差 ${METRICS[puzzle.metric].short(puzzleBest.sum - puzzleSum)}`}
-                </p>
-              ) : (
-                <p className="picker-hint">
-                  还可以点 {PUZZLE_MAX - puzzle.picked.length} 个。
-                </p>
-              )}
-              {puzzle.submitted ? (
-                <p className="puzzle-score">
-                  本局 <b>{puzzleScore}</b> 分
-                  {puzzle.daily ? (
-                    <span>
-                      今日最佳 {progress.daily.best} · 连胜 {progress.daily.streak}
-                    </span>
-                  ) : null}
-                </p>
-              ) : null}
-              {puzzle.done && puzzleBest ? (
-                <p className="puzzle-best">
-                  最优解（{puzzleBest.ids.length} 个）：{puzzleBest.names.join(' + ')} ={' '}
-                  {METRICS[puzzle.metric].short(puzzleBest.sum)}
-                </p>
-              ) : null}
-              {puzzle.done ? (
-                <div className="quick-row">
-                  {puzzle.submitted ? (
-                    <button type="button" className="chip" onClick={sharePuzzle}>
-                      分享成绩
-                    </button>
-                  ) : null}
-                  {puzzle.submitted ? (
-                    <button type="button" className="chip ghost" onClick={sharePuzzleChallenge}>
-                      挑战好友
-                    </button>
-                  ) : null}
-                  {puzzle.daily ? (
-                    <button type="button" className="chip" onClick={startDaily}>
-                      {/* ⚠️ 跟玩法大厅那个按钮用同一个说法：
-                          「开始今日挑战 / 再玩一次 / 再试一次」三种叫法，
-                          用户分不清是重打这题还是换一题。 */}
-                      再来一次
-                    </button>
-                  ) : null}
-                  {!puzzle.daily && puzzle.challengeScore == null ? (
-                    <button type="button" className="chip" onClick={startRandomPuzzle}>
-                      换一题
-                    </button>
-                  ) : null}
-                  {puzzle.daily || puzzle.challengeScore != null ? (
-                    <button type="button" className="chip ghost" onClick={returnToPlay}>
-                      返回玩法
-                    </button>
-                  ) : (
-                    <button type="button" className="chip ghost" onClick={endPuzzle}>
-                      结束
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div className="quick-row">
-                  <button
-                    type="button"
-                    className="primary-btn"
-                    onClick={submitPuzzle}
-                    disabled={!puzzle.picked.length}
-                  >
-                    提交
-                  </button>
-                  <button
-                    type="button"
-                    className="chip ghost"
-                    onClick={() => setPuzzle((p) => (p ? { ...p, done: true } : p))}
-                  >
-                    看答案
-                  </button>
-                  {!puzzle.daily && puzzle.challengeScore == null ? (
-                    <button type="button" className="chip" onClick={startRandomPuzzle}>
-                      换一题
-                    </button>
-                  ) : null}
-                  {puzzle.daily || puzzle.challengeScore != null ? (
-                    <button type="button" className="chip ghost" onClick={returnToPlay}>
-                      返回玩法
-                    </button>
-                  ) : (
-                    <button type="button" className="chip ghost" onClick={endPuzzle}>
-                      结束
-                    </button>
-                  )}
-                </div>
-              )}
-            </section>
-          ) : null}
+              ) : null
+            }
+          />
 
-          {match ? (
-            <ResultPanel
-              sourceLabel={sourceLabel}
-              headline={headline}
-              /* ⚠️ 拼图/每日挑战进行中：只给题面，不给答案。
-                 答案（结论、合计、清单）摊在题目旁边，这游戏就没得玩了——
-                 提交或点「看答案」之后才放开。 */
-              hideAnswer={Boolean(puzzle) && !puzzle?.done}
-              fraction={bigFraction}
-              animate={motionOn}
-              comparison={view === 'bracket' ? null : comparison}
-              counterfactual={counterfactual}
-              target={target}
-              targetText={
-                crossYear ? `${metricDef.format(target)}（${refYear} 年）` : metricDef.format(target)
-              }
-              metric={metricDef}
-              result={match}
-              unitName={unitName}
-              exhausted={poolExhausted}
-              poolNote={activeVariant && activeVariant.key !== 'original' ? null : poolNote}
-              strategyLabel={
-                activeVariant && activeVariant.key !== 'original'
-                  ? activeVariant.label
-                  : STRATEGY_LABEL[strategy]
-              }
-              strategy={effectiveStrategy}
-              worldRank={worldRank}
-              matchedPopulation={matchedPopulation}
-              variant={
-                !puzzle && variants.length > 1
-                  ? {
-                      label: activeVariant?.label ?? '原版组合',
-                      canCycle: true,
-                      onCycle: cycleVariant
-                    }
-                  : null
-              }
-              individualBars={Boolean(activeVariant && activeVariant.key !== 'original')}
-              closest={
-                closest && (effectiveStrategy === 'many' || effectiveStrategy === 'over')
-                  ? { zh: closest.zh, value: closest.value }
-                  : null
-              }
-              silhouette={silhouette}
-            />
-          ) : (
-            <section className="result placeholder">
-              {/* 数据还没到的时候别催用户操作——先说在载入 */}
-              <p>
-                {!dataset ? (
-                  <>
-                    <span className="spinner" aria-hidden="true" />
-                    正在载入数据…
-                  </>
-                ) : !historyReady && !historyError ? (
-                  <>
-                    <span className="spinner" aria-hidden="true" />
-                    正在加载历史数据…
-                  </>
-                ) : sourceSelected.length ? (
-                  `${sourceLabel}在当前年份没有${metricDef.label}数据，换一个地方或指标。`
-                ) : (
-                  '挑一个地方，地图上就会亮出它等价的对照对象。'
-                )}
-              </p>
-            </section>
-          )}
-        </aside>
-
-        <main className="stage">
-          {/* key={view}：换视图时整个舞台重挂载，
-              CSS 的入场动画才会重新放一遍（不重挂载的话，React 会复用同一个
-              DOM 节点，动画只放一次，第二次换视图就「啪」地一下换掉了）。 */}
           <div className={`stage-inner${view === 'play' ? ' play-stage' : ''}`} key={view}>
-            {/* 图注：先说清这张图在讲什么，再让读者看图 */}
-            {view === 'map' || view === 'globe' ? (
-              <div className="stage-caption">
-                <p>
-                  {/* ⚠️ 手机上结论卡在首屏之外（实测结论标题落在视口 74%~87% 处），
-                      第一眼只看得到导航、图注和地图。把「等于多少」提到图注最前面，
-                      首屏就能看到那个数字。桌面端不重复显示——那边结果卡就在旁边。 */}
-                  {puzzleCaption || !headline ? null : (
-                    <strong className="caption-lead">{titleValueText(headline, sourceLabel)}</strong>
-                  )}
-                  {puzzleCaption ?? caption}
-                  {view === 'map' && isRegionMode && !puzzle ? (
-                    <span className="map-click-hint"> · 点地图上的国家可以反过来查它的省/州</span>
-                  ) : null}
-                </p>
-                {/* 拼图模式下地图亮的是自己挑的国家，「换个地方试试」会把参照物换掉、
-                    目标却不变——这时候它只会添乱，藏掉（拼图面板里有「换一题」）。 */}
-                {puzzleCaption ? null : (
-                  <button type="button" className="chip ghost" onClick={focusPicker}>
-                    换个地方
-                  </button>
-                )}
-              </div>
-            ) : null}
             {view === 'play' ? (
               <PlayView
                 progress={progress}
                 onProgress={setProgress}
                 dailyTarget={dailyTarget}
+                dailyGeoId={dailyTarget ? (regionById.get(dailyTarget.regionId)?.geometryId ?? null) : null}
                 today={today}
                 historyReady={historyReady}
                 metric={metricDef}
                 metricId={metric}
+                onMetricChange={switchMetric}
                 year={worldYear}
                 playYears={playableYears}
                 forecastYear={metricDef.variesByYear ? Number(yearToText) : undefined}
@@ -3122,7 +2942,11 @@ export default function App() {
                   }))}
                   onSelect={handleMapClick}
                   labelFor={(id) => countryById.get(id)?.zh ?? id}
+                  theme={theme}
+                  hoveredId={hoveredId}
+                  onHover={handleStageHover}
                 />
+                <MapTooltip data={tooltipData} />
                 <p className="view-caption">
                   {isRegionMode
                     ? `世界按「${metricDef.label}」重画：每块的大小就是它的份额，高亮的是这次对照出来的对象。`
@@ -3133,8 +2957,54 @@ export default function App() {
               <div className="map-holder bracket-holder">
                 <div className="bracket-row">
                   <div className="bracket-vs">
-                    {comparison ?? (
-                      <p className="view-caption">选两个地方，这里就是它们的擂台对阵。</p>
+                    {comparison ? (
+                      <>
+                        <div className="bracket-vs-actions">
+                          <button
+                            type="button"
+                            className="chip ghost"
+                            onClick={() => setSelected((prev) => prev.slice(0, 1))}
+                          >
+                            换个对手
+                          </button>
+                          <button type="button" className="chip ghost" onClick={pickRandomBracketRival}>
+                            🎲 随机换对手
+                          </button>
+                        </div>
+                        {comparison}
+                      </>
+                    ) : (
+                      <section className="bracket-pick-card">
+                        <h3>为 {sourceSelected[0]?.zh ?? '当前地区'} 挑一个对手开打</h3>
+                        <p className="picker-hint">
+                          选好后立即展开 6 项指标逐项 PK；也可以直接点右侧对阵树里的任意名字。
+                        </p>
+                        <div className="bracket-rivals">
+                          {bracketRivals.map((item) => (
+                            <button
+                              key={item.region.id}
+                              type="button"
+                              className="rival-btn"
+                              onClick={() => {
+                                if (!sourceSelected[0]) return;
+                                touchedRef.current = true;
+                                setSelected([sourceSelected[0].id, item.region.id]);
+                              }}
+                            >
+                              <span className="rival-tag">{item.tag}</span>
+                              <strong className="rival-name">{item.region.zh}</strong>
+                              <span className="rival-val">
+                                {metricDef.short(metricValue(item.region, metric))}
+                              </span>
+                            </button>
+                          ))}
+                          <button type="button" className="rival-btn random" onClick={pickRandomBracketRival}>
+                            <span className="rival-tag">盲盒对决</span>
+                            <strong className="rival-name">🎲 随机匹配对手</strong>
+                            <span className="rival-val">试试手气</span>
+                          </button>
+                        </div>
+                      </section>
                     )}
                   </div>
                   <div className="bracket-tree">
@@ -3149,8 +3019,11 @@ export default function App() {
                           text: metricDef.short(metricValue(r, metric))
                         }))}
                       highlightIds={selected}
+                      theme={theme}
                       onSelect={(id) => {
-                        setSelected([id]);
+                        setSelected((prev) =>
+                          prev.length === 1 && prev[0] !== id ? [prev[0], id] : [id]
+                        );
                         touchedRef.current = true;
                       }}
                     />
@@ -3169,18 +3042,32 @@ export default function App() {
                       highlights={countryHighlights}
                       sources={[]}
                       totalRanks={Math.max(1, countryHighlights.length)}
-                      formatValue={metricDef.format}
                       labelFor={countryName}
                       subdivisions={subdivisions ?? undefined}
                       subHighlights={sourceSubHighlights}
-                      southSea={china ? <SouthSeaBox geo={china} x={MAP_W - 126} y={MAP_H - 146} width={108} height={128} /> : null}
+                      hoveredId={hoveredId}
+                      onHover={handleStageHover}
+                      theme={theme}
+                      southSea={
+                        china ? (
+                          <SouthSeaBox
+                            geo={china}
+                            x={MAP_W - 126}
+                            y={MAP_H - 146}
+                            width={108}
+                            height={128}
+                            theme={theme}
+                          />
+                        ) : null
+                      }
                       onSelect={handleMapClick}
                       chinaInset={
                         sourceSelected.some((r) => r.parentId === 'CHN') ? (
-                          <ChinaInset china={china} highlightColors={sourceColorMap} />
+                          <ChinaInset china={china} highlightColors={sourceColorMap} theme={theme} />
                         ) : null
                       }
                     />
+                    <MapTooltip data={tooltipData} />
                   </div>
                 ) : (
                   <div className="loading">加载地图…</div>
@@ -3192,41 +3079,84 @@ export default function App() {
                     highlights={[]}
                     sources={sourceCountryHighlights}
                     totalRanks={1}
-                    formatValue={metricDef.format}
                     labelFor={countryName}
                     subdivisions={subdivisions ?? undefined}
                     subHighlights={regionHighlights}
-                    southSea={china ? <SouthSeaBox geo={china} x={MAP_W - 126} y={MAP_H - 146} width={108} height={128} /> : null}
+                    hoveredId={hoveredId}
+                    onHover={handleStageHover}
+                    theme={theme}
+                    southSea={
+                      china ? (
+                        <SouthSeaBox
+                          geo={china}
+                          x={MAP_W - 126}
+                          y={MAP_H - 146}
+                          width={108}
+                          height={128}
+                          theme={theme}
+                        />
+                      ) : null
+                    }
                     onSelect={handleMapClick}
                   />
+                  <MapTooltip data={tooltipData} />
                 </div>
               ) : (
                 <div className="loading">加载地图…</div>
               )
             ) : globePolygons ? (
-              <GlobeView
-                polygons={globePolygons}
-                highlights={globeHighlights}
-                sources={globeSources}
-                labelFor={countryName}
-                arcs={arcs}
-                onSelect={(id) => {
-                  if (puzzle) {
-                    togglePicked(id);
-                    return;
-                  }
-                  if (!isRegionMode) return;
-                  const c = allCountries.find((x) => x.id === id);
-                  if (c) {
-                    setMode('world-to-region');
-                    setSelected([c.id]);
-                  }
-                }}
-              />
+              <div className="map-holder globe-holder">
+                <GlobeView
+                  polygons={globePolygons}
+                  highlights={globeHighlights}
+                  sources={globeSources}
+                  labelFor={countryName}
+                  arcs={arcs}
+                  theme={theme}
+                  hoveredId={hoveredId}
+                  onHover={handleStageHover}
+                  onSelect={(id) => {
+                    if (puzzle) {
+                      togglePicked(id);
+                      return;
+                    }
+                    if (!isRegionMode) return;
+                    const c = allCountries.find((x) => x.id === id);
+                    if (c) {
+                      setMode('world-to-region');
+                      setSelected([c.id]);
+                    }
+                  }}
+                />
+                <MapTooltip data={tooltipData} />
+              </div>
             ) : (
               <div className="loading">加载地球…</div>
             )}
           </div>
+
+          {view === 'play' ? null : (
+            <TimelineDock
+              worldYear={worldYear}
+              yearFrom={yearFrom}
+              yearTo={yearTo}
+              yearToText={yearToText}
+              yearTicks={yearTicks}
+              variesByYear={metricDef.variesByYear}
+              defaultYear={year}
+              historyReady={historyReady}
+              historyError={historyError}
+              puzzle={Boolean(puzzle)}
+              playing={playing}
+              canBrowseYears={canBrowseYears}
+              selectableCount={selectableYears.length}
+              yearRangeNote={yearRangeNote}
+              onSetYear={setYear}
+              onTogglePlay={togglePlay}
+              onScrubChange={setScrubbing}
+              onExportGif={handleExportGif}
+            />
+          )}
 
           <footer className="stage-footer">
             <div className="legend">
@@ -3251,56 +3181,374 @@ export default function App() {
               </span>
             </div>
             {dataset ? (
-              <details
-                className="sources-details"
-                open={sourcesOpen}
-                onToggle={(e) => setSourcesOpen(e.currentTarget.open)}
+              <button
+                type="button"
+                className="sources-trigger"
+                onClick={() => setSourcesOpen(true)}
+                aria-expanded={sourcesOpen}
               >
-                <summary>数据来源与口径</summary>
-                <p className="sources">
-                  {dataset.meta.coverage ? (
-                    <>
-                      年份覆盖：国家 {dataset.meta.coverage.countries}｜中国省级{' '}
-                      {dataset.meta.coverage.chinaProvinces}
-                      {dataset.meta.coverage.hkMacaoTaiwan
-                        ? `｜港澳台 ${dataset.meta.coverage.hkMacaoTaiwan}`
-                        : ''}
-                      ｜美国各州 {dataset.meta.coverage.usStates}
-                      ｜欧洲 NUTS-1 {dataset.meta.coverage.euNuts}｜日本都道府县{' '}
-                      {dataset.meta.coverage.japanPrefectures}
-                      <br />
-                    </>
-                  ) : null}
-                  国家：{dataset.meta.countrySource}｜中国省级：
-                  {dataset.meta.provinceSource}
-                  {dataset.meta.provinceSourceUrl ? (
-                    <>
-                      {' '}
-                      <a href={dataset.meta.provinceSourceUrl} target="_blank" rel="noreferrer">
-                        官方原表
-                      </a>
-                    </>
-                  ) : null}
-                  <br />
-                  {dataset.meta.usStateSource ? `美国各州：${dataset.meta.usStateSource}` : null}
-                  <br />
-                  {dataset.meta.extraRegionSource ? dataset.meta.extraRegionSource : null}
-                  <br />
-                  {dataset.meta.note}
-                </p>
-                {/* 源码也写在这儿：这是个数据项目，
-                    「这些数字是怎么来的」包括「代码和数据在哪」 */}
-                <p className="sources">
-                  源码：{' '}
-                  <a href={REPO_URL} target="_blank" rel="noreferrer">
-                    github.com/rockbenben/gdp-map
-                  </a>
-                </p>
-              </details>
+                ⓘ 数据来源与口径
+              </button>
             ) : null}
           </footer>
         </main>
+
+        {view === 'play' ? null : (
+          <aside className="sidebar">
+            {puzzle ? (
+              <section className={`puzzle${puzzle.done ? ' is-done' : ''}`}>
+                <ConfettiBurst active={puzzleHitHigh} animate={motionOn} />
+                <div className="puzzle-head">
+                  <div>
+                    <h3>凑一凑：{puzzle.label}</h3>
+                    {puzzle.daily ? <p className="puzzle-daily">每日挑战 · {puzzle.daily}</p> : null}
+                  </div>
+                  {puzzle.submitted ? (
+                    <span className={`puzzle-grade grade-${puzzleGrade}`} aria-label={`评级 ${puzzleGrade}`}>
+                      {puzzleGrade}
+                    </span>
+                  ) : null}
+                </div>
+                {puzzle.challengeScore != null ? (
+                  <p className="puzzle-challenge">
+                    好友的挑战：对方 {puzzle.challengeScore} 分
+                    {puzzle.submitted
+                      ? ` · 你 ${puzzleScore} 分（${
+                          puzzleScore >= puzzle.challengeScore ? '超过' : '还差'
+                        } ${Math.abs(puzzleScore - puzzle.challengeScore)} 分）`
+                      : ''}
+                  </p>
+                ) : null}
+                <p className="picker-hint puzzle-map-hint">
+                  在地图上点最多 {PUZZLE_MAX} 个国家，合计不能超过目标，越接近越好。
+                </p>
+                <p className="picker-hint puzzle-pick-hint">
+                  从下面的清单里选最多 {PUZZLE_MAX} 个国家，合计不能超过目标，越接近越好。
+                  <span className="puzzle-pick-count">（共 {puzzleChoices.length} 个候选，可往下滚）</span>
+                </p>
+
+                {puzzle.picked.length > 0 ? (
+                  <div className="puzzle-picked-pills">
+                    {puzzle.picked.map((id) => {
+                      const c = puzzlePool.find((x) => x.id === id);
+                      const val = c ? metricValue(c, puzzle.metric) : 0;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className="puzzle-pill"
+                          onClick={() => togglePicked(id)}
+                          disabled={puzzle.done}
+                          title={puzzle.done ? c?.zh : '点击取消'}
+                        >
+                          <span>{c?.zh ?? id}</span>
+                          <em>{METRICS[puzzle.metric].short(val)}</em>
+                          {!puzzle.done ? <i aria-hidden="true">×</i> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {puzzleChoices.length ? (
+                  <div className="puzzle-pick">
+                    {puzzleChoices.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        data-id={c.id}
+                        className={`picker-item${puzzle.picked.includes(c.id) ? ' active' : ''}`}
+                        onClick={() => togglePicked(c.id)}
+                        aria-pressed={puzzle.picked.includes(c.id)}
+                      >
+                        <span className="mark" aria-hidden="true">
+                          {puzzle.picked.includes(c.id) ? '✓' : ''}
+                        </span>
+                        <span className="picker-name">{c.zh}</span>
+                        <span className="picker-gdp">{METRICS[puzzle.metric].short(c.value)}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                <div className="puzzle-meter">
+                  <div
+                    className={`puzzle-bar${
+                      puzzleSum > puzzle.target
+                        ? ' over'
+                        : puzzleSum >= puzzle.target * 0.85
+                          ? ' hot'
+                          : ''
+                    }`}
+                  >
+                    <span
+                      style={{
+                        width: `${Math.min(100, (puzzleSum / puzzle.target) * 100).toFixed(1)}%`
+                      }}
+                    />
+                  </div>
+                  <div className="puzzle-nums">
+                    <span>
+                      已选 {puzzle.picked.length}/{PUZZLE_MAX} · 合计 {METRICS[puzzle.metric].short(puzzleSum)}
+                    </span>
+                    <span>目标 {METRICS[puzzle.metric].short(puzzle.target)}</span>
+                  </div>
+                </div>
+                {puzzleSum > puzzle.target ? (
+                  <p className="puzzle-over">
+                    超了 {METRICS[puzzle.metric].short(puzzleSum - puzzle.target)}
+                    {puzzle.done ? '，这局没成功' : ' —— 取消一个再试'}
+                  </p>
+                ) : puzzle.done && puzzleBest ? (
+                  <p className="puzzle-win">
+                    {puzzleSum === puzzleBest.sum
+                      ? '满分！和最优解一样'
+                      : `还差 ${METRICS[puzzle.metric].short(puzzleBest.sum - puzzleSum)}`}
+                  </p>
+                ) : (
+                  <p className="picker-hint">
+                    还可以点 {PUZZLE_MAX - puzzle.picked.length} 个。
+                  </p>
+                )}
+                {puzzle.submitted ? (
+                  <p className="puzzle-score">
+                    本局 <b>{puzzleScore}</b> 分
+                    {puzzle.daily ? (
+                      <span>
+                        今日最佳 {progress.daily.best} · 连胜 {progress.daily.streak}
+                      </span>
+                    ) : null}
+                  </p>
+                ) : null}
+                {puzzle.done && puzzleBest ? (
+                  <p className="puzzle-best">
+                    最优解（{puzzleBest.ids.length} 个）：{puzzleBest.names.join(' + ')} ={' '}
+                    {METRICS[puzzle.metric].short(puzzleBest.sum)}
+                  </p>
+                ) : null}
+                {puzzle.done ? (
+                  <div className="quick-row">
+                    {puzzle.submitted ? (
+                      <button type="button" className="chip" onClick={sharePuzzle}>
+                        分享成绩
+                      </button>
+                    ) : null}
+                    {puzzle.submitted ? (
+                      <button type="button" className="chip ghost" onClick={sharePuzzleChallenge}>
+                        挑战好友
+                      </button>
+                    ) : null}
+                    {puzzle.daily ? (
+                      <button type="button" className="chip" onClick={startDaily}>
+                        再来一次
+                      </button>
+                    ) : null}
+                    {!puzzle.daily && puzzle.challengeScore == null ? (
+                      <button type="button" className="chip" onClick={startRandomPuzzle}>
+                        换一题
+                      </button>
+                    ) : null}
+                    {puzzle.daily || puzzle.challengeScore != null ? (
+                      <button type="button" className="chip ghost" onClick={returnToPlay}>
+                        返回玩法
+                      </button>
+                    ) : (
+                      <button type="button" className="chip ghost" onClick={endPuzzle}>
+                        结束
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="quick-row">
+                    <button
+                      type="button"
+                      className="primary-btn"
+                      onClick={submitPuzzle}
+                      disabled={!puzzle.picked.length}
+                    >
+                      提交
+                    </button>
+                    <button
+                      type="button"
+                      className="chip ghost"
+                      onClick={() => setPuzzle((p) => (p ? { ...p, done: true } : p))}
+                    >
+                      看答案
+                    </button>
+                    {!puzzle.daily && puzzle.challengeScore == null ? (
+                      <button type="button" className="chip" onClick={startRandomPuzzle}>
+                        换一题
+                      </button>
+                    ) : null}
+                    {puzzle.daily || puzzle.challengeScore != null ? (
+                      <button type="button" className="chip ghost" onClick={returnToPlay}>
+                        返回玩法
+                      </button>
+                    ) : (
+                      <button type="button" className="chip ghost" onClick={endPuzzle}>
+                        结束
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {match ? (
+              <ResultPanel
+                sourceLabel={sourceLabel}
+                headline={headline}
+                hideAnswer={Boolean(puzzle) && !puzzle?.done}
+                fraction={bigFraction}
+                animate={motionOn}
+                theme={theme}
+                comparison={view === 'bracket' ? null : comparison}
+                counterfactual={counterfactual}
+                target={target}
+                targetText={
+                  crossYear ? `${metricDef.format(target)}（${refYear} 年）` : metricDef.format(target)
+                }
+                metric={metricDef}
+                result={match}
+                unitName={unitName}
+                exhausted={poolExhausted}
+                poolNote={activeVariant && activeVariant.key !== 'original' ? null : poolNote}
+                strategyLabel={
+                  activeVariant && activeVariant.key !== 'original'
+                    ? activeVariant.label
+                    : STRATEGY_LABEL[strategy]
+                }
+                strategy={effectiveStrategy}
+                worldRank={worldRank}
+                matchedPopulation={matchedPopulation}
+                variant={
+                  !puzzle && variants.length > 1
+                    ? {
+                        label: activeVariant?.label ?? '原版组合',
+                        canCycle: true,
+                        onCycle: cycleVariant
+                      }
+                    : null
+                }
+                individualBars={Boolean(activeVariant && activeVariant.key !== 'original')}
+                closest={
+                  closest && (effectiveStrategy === 'many' || effectiveStrategy === 'over')
+                    ? { zh: closest.zh, value: closest.value }
+                    : null
+                }
+                silhouette={silhouette}
+                onSelectMetric={switchMetric}
+                additive={additive}
+                isRegionMode={isRegionMode}
+                strategyPreviews={strategyPreviews}
+                onSelectStrategy={setStrategy}
+                ignoreMicro={ignoreMicro}
+                onToggleIgnoreMicro={setIgnoreMicro}
+                hoveredId={hoveredId}
+                onHoverItem={setHoveredId}
+                onQuickPkClosest={quickPkClosest}
+                onOpenSources={() => setSourcesOpen(true)}
+              />
+            ) : (
+              <section className="result placeholder">
+                <p>
+                  {!dataset ? (
+                    <>
+                      <span className="spinner" aria-hidden="true" />
+                      正在载入数据…
+                    </>
+                  ) : !historyReady && !historyError ? (
+                    <>
+                      <span className="spinner" aria-hidden="true" />
+                      正在加载历史数据…
+                    </>
+                  ) : sourceSelected.length ? (
+                    `${sourceLabel}在当前年份没有${metricDef.label}数据，换一个地方或指标。`
+                  ) : (
+                    '挑一个地方，地图上就会亮出它等价的对照对象。'
+                  )}
+                </p>
+              </section>
+            )}
+          </aside>
+        )}
       </div>
+
+      {sourcesOpen && dataset ? (
+        <div
+          className="sources-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="数据来源与统计口径"
+          onClick={() => setSourcesOpen(false)}
+        >
+          <div className="sources-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="sources-modal-head">
+              <h2>数据来源与统计口径</h2>
+              <button
+                type="button"
+                className="chip ghost"
+                onClick={() => setSourcesOpen(false)}
+                aria-label="关闭"
+              >
+                关闭
+              </button>
+            </div>
+            <div className="sources-modal-body">
+              <p className="sources">
+                {dataset.meta.coverage ? (
+                  <>
+                    <strong>年份覆盖：</strong>国家 {dataset.meta.coverage.countries}｜中国省级{' '}
+                    {dataset.meta.coverage.chinaProvinces}
+                    {dataset.meta.coverage.hkMacaoTaiwan
+                      ? `｜港澳台 ${dataset.meta.coverage.hkMacaoTaiwan}`
+                      : ''}
+                    ｜美国各州 {dataset.meta.coverage.usStates}
+                    ｜欧洲 NUTS-1 {dataset.meta.coverage.euNuts}｜日本都道府县{' '}
+                    {dataset.meta.coverage.japanPrefectures}
+                  </>
+                ) : null}
+              </p>
+              <p className="sources">
+                <strong>国家数据：</strong>
+                {dataset.meta.countrySource}（1990 年起为 IMF WEO，{yearToText} 年为预测值；1960–1989 为世界银行口径）。
+              </p>
+              <p className="sources">
+                <strong>中国省级：</strong>
+                {dataset.meta.provinceSource}
+                {dataset.meta.provinceSourceUrl ? (
+                  <>
+                    {' '}
+                    <a href={dataset.meta.provinceSourceUrl} target="_blank" rel="noreferrer">
+                      官方原表
+                    </a>
+                  </>
+                ) : null}
+                。早期数据来自各版年鉴，经济普查修订会让相邻年份出现口径断点（如北京 2000→2001）。
+              </p>
+              {dataset.meta.usStateSource ? (
+                <p className="sources">
+                  <strong>美国各州：</strong>
+                  {dataset.meta.usStateSource}
+                </p>
+              ) : null}
+              {dataset.meta.extraRegionSource ? (
+                <p className="sources">
+                  <strong>欧洲与日本：</strong>
+                  {dataset.meta.extraRegionSource}
+                </p>
+              ) : null}
+              <p className="sources">{dataset.meta.note}</p>
+              <p className="sources">
+                <strong>开源代码与数据管线：</strong>
+                <a href={REPO_URL} target="_blank" rel="noreferrer">
+                  github.com/rockbenben/gdp-map
+                </a>
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {motionHint ? (
         <div
@@ -3339,14 +3587,15 @@ export default function App() {
 /** 中国小图（世界地图左下角的定位插图） */
 function ChinaInset({
   china,
-  highlightColors
+  highlightColors,
+  theme = 'light'
 }: {
   china: FeatureCollection;
   /** 几何 id → 颜色。两个参照物时各用各的颜色，分得清谁是谁 */
   highlightColors: Map<string, string>;
+  theme?: Theme;
 }) {
-  // ⚠️ 小图别太大：它压在地图左下角，导出成分享图时最抢眼的就是这块黑框。
-  // 168×196 太大，缩到 144×168，底框再透一点——看得出是插图，不像贴上去的。
+  const palette = getThemePalette(theme);
   const width = 144;
   const height = 168;
   const features = useMemo(() => china.features.filter((f) => !f.properties.isSouthSea), [china]);
@@ -3360,8 +3609,8 @@ function ChinaInset({
         width={width + 18}
         height={height + 30}
         rx={9}
-        fill="rgba(8,12,22,0.58)"
-        stroke="rgba(90,120,180,0.32)"
+        fill={palette.insetBg}
+        stroke={palette.insetBorder}
         strokeWidth={0.8}
       />
       {features.map((f) => {
@@ -3371,14 +3620,14 @@ function ChinaInset({
           <path
             key={id}
             d={path(f as never) ?? ''}
-            fill={color ?? 'rgba(30,42,72,0.9)'}
-            fillOpacity={color ? 1 : 0.75}
-            stroke={color ? 'rgba(255,255,255,0.6)' : '#26314f'}
-            strokeWidth={color ? 0.8 : 0.3}
+            fill={color ?? palette.insetLand}
+            fillOpacity={color ? 1 : 0.88}
+            stroke={color ? 'rgba(255,255,255,0.75)' : palette.insetStroke}
+            strokeWidth={color ? 0.85 : 0.35}
           />
         );
       })}
-      <text x={width / 2} y={height + 10} className="sea-label" textAnchor="middle">
+      <text x={width / 2} y={height + 10} className="sea-label" textAnchor="middle" fill={palette.textMute}>
         中国
       </text>
     </g>

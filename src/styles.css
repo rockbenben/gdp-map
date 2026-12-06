@@ -1,30 +1,103 @@
-:root {
-  --bg: #070b14;
-  --bg-panel: #0d1424;
-  --bg-card: #111a2e;
-  --line: #1e2a44;
-  --line-soft: #17223a;
-  --text: #e9eefc;
-  --text-dim: #8f9cbb;
-  --text-mute: #7d8bab;
-  --accent: #f6c453;
-  --accent-2: #ef4d4d;
-  --teal: #3fd0c9;
-  /* 第二个参照物的颜色：与 src/lib/geo.ts 的 PALETTE.source2 保持一致 */
-  --source-2: #a78bfa;
+:root,
+.app[data-theme='light'] {
+  --bg: #ebf1f6;
+  --bg-radial: radial-gradient(1200px 680px at 72% -8%, #ffffff 0%, #ebf1f6 62%);
+  --bg-panel: #ffffff;
+  --bg-card: #f4f7fa;
+  --bg-elevated: #ffffff;
+  --bg-subtle: rgba(15, 32, 48, 0.04);
+  --bg-subtle-hover: rgba(15, 32, 48, 0.08);
+  --bg-input: #f7fafc;
+  --line: #d4dfe9;
+  --line-soft: #e3ecf3;
+  --text: #0f2030;
+  --text-dim: #465b70;
+  --text-mute: #5b7085;
+  --accent: #d97706;
+  --accent-bg: #f59e0b;
+  --accent-bg-2: #f59e0b;
+  --accent-text: #14100a;
+  --accent-soft: rgba(217, 119, 6, 0.12);
+  --accent-border: rgba(217, 119, 6, 0.42);
+  --accent-2: #dc3f28;
+  --danger-text: #b91c1c;
+  --danger-bg: rgba(220, 63, 40, 0.1);
+  --teal: #0d9488;
+  --teal-soft: rgba(13, 148, 136, 0.12);
+  --teal-border: rgba(13, 148, 136, 0.42);
+  --source-2: #6d28d9;
+  --topbar-bg: rgba(255, 255, 255, 0.86);
+  --stage-card-bg: linear-gradient(180deg, #f8fbfe 0%, #eef4f9 100%);
+  --globe-bg: radial-gradient(circle at 50% 45%, #e2edf6 0%, #c8d9e8 72%);
+  --blind-bg: radial-gradient(circle at 50% 40%, #eef4fa, #dbe6f0);
+  --silhouette-fill: #2563eb;
+  --silhouette-stroke: #ffffff;
+  --toast-bg: rgba(15, 32, 48, 0.94);
+  --toast-text: #f8fafc;
+  --tooltip-bg: rgba(15, 32, 48, 0.94);
+  --tooltip-text: #f8fafc;
+  --slider-track: #d4dfe9;
+  --toggle-track: #cbd7e5;
+  --rank-bar-bg: rgba(15, 32, 48, 0.08);
+  --rank-other-start: #7c9bb8;
+  --rank-other-end: #52779b;
+  --fade-bg: #ffffff;
+  --shadow: 0 12px 32px rgba(15, 32, 48, 0.08);
+  --shadow-pop: 0 20px 48px rgba(15, 32, 48, 0.16);
   --radius: 14px;
-  --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
-  /* 动效只有一套节奏：同一种运动用同一条曲线、同一个时长，
-     页面各处滑起来才是同一个身体在动，而不是各动各的 */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur: 0.55s;
-  /* 「反馈」档：hover / 按下 / 菜单冒出来 */
   --dur-fast: 0.18s;
-  /* 「入场」档：面板出现、榜单数值跳一下 */
   --dur-mid: 0.32s;
-  /* 「持续转」是第四档：加载圈这类一直转的东西不属于运动/反馈/入场任何一种，
-     它也不该用缓动曲线（转的是角度，不是位置），所以单独一个时长 + linear */
   --dur-loop: 0.8s;
+  color-scheme: light;
+}
+
+.app[data-theme='dark'] {
+  --bg: #080e1a;
+  --bg-radial: radial-gradient(1200px 700px at 78% -10%, #14203c 0%, #080e1a 58%);
+  --bg-panel: #0f1729;
+  --bg-card: #152038;
+  --bg-elevated: #131d33;
+  --bg-subtle: rgba(255, 255, 255, 0.05);
+  --bg-subtle-hover: rgba(255, 255, 255, 0.09);
+  --bg-input: #0a1120;
+  --line: #243454;
+  --line-soft: #1b2842;
+  --text: #ecf1fa;
+  --text-dim: #9baac7;
+  --text-mute: #8293b5;
+  --accent: #f6c453;
+  --accent-bg: #f6c453;
+  --accent-bg-2: #ffb648;
+  --accent-text: #17110a;
+  --accent-soft: rgba(246, 196, 83, 0.13);
+  --accent-border: rgba(246, 196, 83, 0.42);
+  --accent-2: #ef5350;
+  --danger-text: #ff9a9a;
+  --danger-bg: rgba(239, 83, 80, 0.14);
+  --teal: #3fd0c9;
+  --teal-soft: rgba(63, 208, 201, 0.13);
+  --teal-border: rgba(63, 208, 201, 0.45);
+  --source-2: #a78bfa;
+  --topbar-bg: rgba(8, 14, 26, 0.82);
+  --stage-card-bg: linear-gradient(180deg, rgba(15, 23, 42, 0.78), rgba(9, 14, 26, 0.94));
+  --globe-bg: radial-gradient(circle at 50% 45%, #101a33 0%, #05070f 70%);
+  --blind-bg: radial-gradient(circle at 50% 40%, #16233d, #0a1120);
+  --silhouette-fill: #5f8fe8;
+  --silhouette-stroke: #bcd4ff;
+  --toast-bg: rgba(15, 23, 41, 0.96);
+  --toast-text: #ecf1fa;
+  --tooltip-bg: rgba(12, 19, 34, 0.95);
+  --tooltip-text: #ecf1fa;
+  --slider-track: #243454;
+  --toggle-track: #1b2540;
+  --rank-bar-bg: rgba(255, 255, 255, 0.06);
+  --rank-other-start: #3a5f9e;
+  --rank-other-end: #5d8fd8;
+  --fade-bg: #0f1729;
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  --shadow-pop: 0 22px 54px rgba(0, 0, 0, 0.65);
   color-scheme: dark;
 }
 
@@ -40,7 +113,7 @@ body,
 }
 
 body {
-  background: radial-gradient(1200px 700px at 78% -10%, #14203c 0%, var(--bg) 55%) fixed;
+  background: var(--bg);
   color: var(--text);
   font-family:
     'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC',
@@ -51,19 +124,18 @@ body {
 }
 
 .app {
-  /* 桌面端：应用就是**一屏**，页面自己不滚。
-     侧栏的内容比一屏长，它自己滚——页面再跟着滚，就会多出一条
-     20 来像素的滚动条，页脚最后一行还被顶出视口（顶栏 88px，
-     而旧写法算的是 63px，差了 25px）。 */
   height: 100%;
   display: flex;
   flex-direction: column;
+  background: var(--bg-radial) fixed;
+  color: var(--text);
 }
 
 .app.fatal {
   align-items: center;
   justify-content: center;
-  color: #ff9a9a;
+  gap: 12px;
+  color: var(--danger-text);
 }
 
 /* ---------- 顶栏 ---------- */
@@ -71,31 +143,35 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   flex-wrap: wrap;
-  padding: 16px 26px;
+  padding: 10px 22px;
   border-bottom: 1px solid var(--line-soft);
-  background: rgba(8, 12, 22, 0.72);
+  background: var(--topbar-bg);
   backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 30;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 21px;
-  letter-spacing: 0.5px;
-  background: linear-gradient(92deg, #fff 10%, var(--accent) 90%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: var(--text);
 }
 
 .brand p {
-  margin: 2px 0 0;
-  color: var(--text-dim);
-  font-size: 13px;
+  margin: 0;
+  color: var(--text-mute);
+  font-size: 12.5px;
 }
 
 .controls {
@@ -105,7 +181,6 @@ body {
   flex-wrap: wrap;
 }
 
-/* 复制链接与分享捆在一起：窄屏换行时别把「分享」单独甩到一行 */
 .header-actions {
   display: flex;
   align-items: center;
@@ -126,9 +201,10 @@ body {
   border: 0;
   background: transparent;
   color: var(--text-dim);
-  padding: 7px 15px;
+  padding: 6px 14px;
   border-radius: 999px;
   font-size: 13px;
+  font-weight: 500;
   font-family: inherit;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
@@ -139,9 +215,55 @@ body {
 }
 
 .segmented button.active {
-  background: linear-gradient(120deg, rgba(246, 196, 83, 0.22), rgba(239, 77, 77, 0.22));
-  color: #fff;
-  box-shadow: inset 0 0 0 1px rgba(246, 196, 83, 0.35);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(15, 32, 48, 0.12), inset 0 0 0 1px var(--accent-border);
+}
+
+/* 顶栏独立游戏入口 */
+.play-entry-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--teal-border);
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.play-entry-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--teal-soft);
+}
+
+.play-entry-btn.active {
+  background: var(--teal);
+  color: #ffffff;
+  border-color: var(--teal);
+}
+
+.play-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  box-shadow: 0 0 0 2px var(--bg-panel);
+}
+
+.play-streak {
+  font-size: 11.5px;
+  font-weight: 700;
 }
 
 .primary-btn,
@@ -149,18 +271,21 @@ body {
   appearance: none;
   font-family: inherit;
   font-size: 13px;
-  padding: 8px 16px;
+  padding: 7px 15px;
   border-radius: 10px;
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+  transition:
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
 }
 
 .primary-btn {
   border: 0;
-  color: #17110a;
+  color: var(--accent-text);
   font-weight: 700;
-  background: linear-gradient(120deg, var(--accent), #ffb648);
-  box-shadow: 0 6px 18px rgba(246, 196, 83, 0.22);
+  background: linear-gradient(120deg, var(--accent-bg), var(--accent-bg-2));
+  box-shadow: 0 4px 14px var(--accent-soft);
 }
 
 .ghost-btn {
@@ -169,8 +294,18 @@ body {
   color: var(--text-dim);
 }
 
-/* 顶栏的 GitHub 图标按钮：只放图标，所以是方的。
-   跟着 ghost-btn 的外观走（同样的边框与底色），只是宽高固定成方块。 */
+.ghost-btn:hover {
+  color: var(--text);
+  background: var(--bg-subtle-hover);
+}
+
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+}
+
 .ghost-btn.icon-btn {
   display: inline-flex;
   align-items: center;
@@ -182,12 +317,8 @@ body {
   text-decoration: none;
 }
 
-.ghost-btn.icon-btn:hover {
-  color: var(--text);
-}
-
-/* 键盘操作看得见焦点在哪 */
-.ghost-btn.icon-btn:focus-visible {
+.ghost-btn.icon-btn:focus-visible,
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -202,8 +333,6 @@ body {
   transform: translateY(0);
 }
 
-/* 禁用态：历史数据没到时，年份滑块与刻度是灰的——
-   不是坏了，是在等那一年的数值到齐（见 App.tsx 的 setYear）。 */
 button:disabled,
 input:disabled {
   opacity: 0.45;
@@ -223,17 +352,16 @@ button:disabled:hover {
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  z-index: 40;
-  width: 230px;
+  z-index: 45;
+  width: 236px;
   padding: 6px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: rgba(13, 20, 36, 0.98);
-  box-shadow: var(--shadow);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  /* 菜单是「啪」地冒出来的，加一点浮上来的动效 */
   animation: menu-in var(--dur-fast) var(--ease);
 }
 
@@ -242,7 +370,6 @@ button:disabled:hover {
     opacity: 0;
     transform: translateY(-6px) scale(0.98);
   }
-
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -264,7 +391,7 @@ button:disabled:hover {
 }
 
 .share-menu button:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-subtle);
 }
 
 .share-menu b {
@@ -278,121 +405,271 @@ button:disabled:hover {
   color: var(--text-mute);
 }
 
-/* ---------- 布局 ---------- */
+/* ---------- 主布局：左侧全屏舞台 · 右侧结论卡 ---------- */
 .layout {
   flex: 1;
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
-  /* 一行，行高就是布局的高度：侧栏与舞台都正好一屏，
-     侧栏自己滚内容，舞台自己滚内容 */
+  grid-template-columns: minmax(0, 1fr) 392px;
   grid-template-rows: minmax(0, 1fr);
   gap: 0;
   min-height: 0;
 }
 
-.sidebar {
-  border-right: 1px solid var(--line-soft);
-  padding: 18px 18px 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  overflow-y: auto;
-  /* 高度由上面的栅格行决定，不再写 calc(100vh - 63px)：
-     那个 63px 跟顶栏的实际高度（88px）对不上，
-     侧栏会多出 25px 伸到视口外面，页面也跟着多出一条滚动条。 */
-}
-
-/* 侧栏底部的渐隐：指标/年份/口径都在下半截，
-   桌面一屏只看得到结果卡，不给个提示，用户以为侧栏就这些了。 */
-.sidebar::after {
-  content: '';
-  display: block;
-  position: sticky;
-  bottom: -18px;
-  height: 30px;
-  margin-top: -30px;
-  pointer-events: none;
-  background: linear-gradient(transparent, var(--bg));
-}
-
-/* 侧栏顺序：**先给结论**，紧接着给「选地方」——这是新用户最想做的第一步；
-   再给换口味/指标/年份/口径。以前选择器排在指标、年份、口径后面，桌面要滚 1230px
-   才看得到（手机 1287px），新用户打开后根本不知道去哪儿换自己的省。 */
-.sidebar > .result,
-.sidebar > .puzzle {
-  order: 0;
-}
-.sidebar > .picker {
-  order: 1;
-}
-.sidebar > .quick-panel {
-  order: 2;
-}
-.sidebar > .strategy {
-  order: 3;
-}
-.sidebar > .year-panel {
-  order: 4;
-}
-.sidebar > .compare-panel {
-  order: 5;
-}
-
-/* 折叠的进阶选项 */
-.more {
-  margin-top: 12px;
-  border-top: 1px solid var(--line-soft);
-  padding-top: 10px;
-}
-
-.more > summary {
-  cursor: pointer;
-  font-size: 12.5px;
-  color: var(--text-mute);
-  list-style: none;
-  user-select: none;
-}
-
-.more > summary::-webkit-details-marker {
-  display: none;
-}
-
-.more > summary::before {
-  content: '▸ ';
-  color: var(--text-mute);
-}
-
-.more[open] > summary::before {
-  content: '▾ ';
-}
-
-.more > summary:hover {
-  color: var(--text);
+.layout.is-play {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .stage {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  /* 窗口很矮的时候地图放不下（地图高度是宽度决定的），
-     让舞台自己滚——不然地图会压到页脚上，上下两头都被裁掉。
-     正常高度下内容正好铺满，不会冒出滚动条。 */
+  min-height: 0;
   overflow-y: auto;
 }
 
+.sidebar {
+  border-left: 1px solid var(--line-soft);
+  background: var(--bg-panel);
+  padding: 14px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.sidebar::after {
+  content: '';
+  display: block;
+  position: sticky;
+  bottom: -16px;
+  height: 28px;
+  margin-top: -28px;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--fade-bg));
+}
+
+/* ---------- 顶部互动指挥条 ---------- */
+.command-bar {
+  padding: 12px 22px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 25;
+}
+
+.command-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.picker-anchor {
+  position: relative;
+}
+
+.picker-trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  max-width: 280px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 32, 48, 0.05);
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.picker-trigger:hover:not(:disabled),
+.picker-trigger.open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.trigger-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trigger-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 700;
+  flex: none;
+}
+
+.trigger-caret {
+  color: var(--text-mute);
+  font-size: 11px;
+  flex: none;
+}
+
+.picker-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: 390px;
+  max-width: calc(100vw - 24px);
+  z-index: 40;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-pop);
+  animation: menu-in var(--dur-fast) var(--ease);
+}
+
+.mode-swap-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+
+.mode-swap-btn:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--teal-border);
+  background: var(--teal-soft);
+}
+
+.swap-icon {
+  color: var(--teal);
+  font-weight: 700;
+}
+
+.metric-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+
+.metric-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.metric-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-subtle);
+}
+
+.metric-btn.active {
+  background: var(--bg-panel);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 32, 48, 0.1), inset 0 0 0 1px var(--teal-border);
+}
+
+.discovery-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.variant-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.variant-cycle-btn.active {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  border-color: var(--accent-bg);
+}
+
+.discovery-chip {
+  font-size: 12px;
+}
+
+/* 图注 */
+.stage-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 2px 0 0;
+}
+
+.stage-caption p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.map-click-hint {
+  color: var(--text-mute);
+  font-size: 12px;
+}
+
+.caption-lead {
+  display: none;
+}
+
+/* ---------- 舞台画布 ---------- */
 .stage-inner {
   flex: 1;
   display: flex;
-  /* 竖着排：图注在上，地图在下（横排会把地图挤到一边去） */
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px 24px 8px;
+  padding: 10px 22px 8px;
   min-height: 0;
-  /* 换视图时淡入：以前是「啪」地一下换掉，跟「换指标」那一整套过渡
-     不像同一个身体在动。key={view} 让它每次换视图都重挂载，动画重放一遍。
-     ⚠️ 动画挂在容器上，不挂在 SVG 上——导出的 PNG 是克隆 SVG 画的，
-     挂在 SVG 上会被拍到过渡中间那一帧。 */
   animation: view-in var(--dur-mid) var(--ease);
 }
 
@@ -409,21 +686,38 @@ button:disabled:hover {
 
 .map-holder {
   width: 100%;
-  /* 宽高比固定的东西（地图 1000:520）不能只看宽度：
-     窗口矮的时候要按可用高度缩窄，不然会压到页脚上。
-     --map-max 由 App 里量出可用高度后算出（页脚高度是动态的，写不死）。 */
   max-width: min(1440px, 100%, var(--map-max, 1180px));
   position: relative;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72), rgba(9, 14, 26, 0.9));
+  background: var(--stage-card-bg);
   border: 1px solid var(--line-soft);
   border-radius: 18px;
   padding: 10px;
   box-shadow: var(--shadow);
 }
 
-/* 排行榜是 HTML 排的，不受地图那个宽高比约束 */
+.globe-holder {
+  max-width: min(920px, 100%, var(--map-max, 760px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .rank-holder {
   max-width: none;
+  overflow-y: auto;
+  max-height: 100%;
+}
+
+.rank-holder::after {
+  content: '';
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: 28px;
+  margin-top: -28px;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--bg-panel));
 }
 
 .map-svg {
@@ -434,11 +728,10 @@ button:disabled:hover {
 
 .map-label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   text-anchor: middle;
   paint-order: stroke;
-  stroke: rgba(4, 8, 18, 0.9);
-  stroke-width: 3px;
+  stroke-width: 3.5px;
   stroke-linejoin: round;
   pointer-events: none;
 }
@@ -448,69 +741,484 @@ button:disabled:hover {
   fill: var(--text-mute);
 }
 
-/* ⚠️ 这里原来还有一条 `.country { transition: fill-opacity ... }`——死代码：
-   下面「对比的动态效果」那节对同一个选择器又声明了一次，后者覆盖前者。
-   过渡只留一处，别两处各写各的时长。 */
-
 .country.hit:hover {
-  fill-opacity: 0.9;
+  fill-opacity: 0.92;
 }
 
-/* ---------- 对照方式 ---------- */
-.strategy,
-.compare-panel {
-  background: var(--bg-panel);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  padding: 14px;
-}
-
-.metric-options {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  margin-top: 10px;
-  padding: 3px;
-  background: #0a1120;
-  border: 1px solid var(--line);
+/* ---------- 地图跟手 Tooltip ---------- */
+.map-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  pointer-events: none;
+  min-width: 148px;
+  max-width: 240px;
+  padding: 8px 11px;
   border-radius: 10px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-text);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
-.metric-btn {
+.map-tooltip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-tooltip-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.map-tooltip-role {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #f6c453;
+  white-space: nowrap;
+}
+
+.map-tooltip-val {
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.map-tooltip-share {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.map-tooltip-hint {
+  margin-top: 3px;
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+/* ---------- 底部悬浮时空播放条 ---------- */
+.timeline-dock {
+  margin: 4px 22px 8px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg-panel);
+  box-shadow: 0 6px 20px rgba(15, 32, 48, 0.06);
+}
+
+.timeline-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.timeline-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.year-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.year-now {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.year-flag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  white-space: nowrap;
+}
+
+.play-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+
+.play-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.play-btn.on {
+  color: var(--accent-text);
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+}
+
+.timeline-track-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.year-slider {
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  margin: 6px 0 2px;
+  border-radius: 999px;
+  background: var(--slider-track);
+  outline: none;
+}
+
+.year-slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.year-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent-bg);
+  border: 2px solid var(--bg-panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.year-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent-bg);
+  border: 2px solid var(--bg-panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.year-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.year-ticks button {
   appearance: none;
   border: 0;
   background: transparent;
+  color: var(--text-mute);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 1px 5px;
+  border-radius: 6px;
+  min-height: 24px;
+}
+
+.year-ticks button:hover:not(:disabled),
+.year-ticks button.active {
+  color: var(--accent);
+  font-weight: 700;
+  background: var(--accent-soft);
+}
+
+.timeline-gif-btn {
+  flex: none;
+}
+
+.timeline-meta .picker-hint {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+}
+
+/* ---------- 地区选择器浮层内样式 ---------- */
+.picker {
+  padding: 14px 14px 10px;
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.picker-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.picker-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.picker-done-btn {
+  padding: 4px 10px;
+  font-weight: 600;
+}
+
+.picker-hint {
+  margin: 4px 0 8px;
+  color: var(--text-mute);
+  font-size: 12px;
+}
+
+.picker-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.year-error {
+  color: var(--danger-text);
+}
+
+.link-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-mute);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-family: inherit;
+}
+
+.link-btn:hover {
+  color: var(--text);
+}
+
+.search {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.picker-groups {
+  margin-top: 10px;
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.picker-group-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-mute);
+  padding: 3px 4px 4px;
+  position: sticky;
+  top: 0;
+  background: var(--bg-elevated);
+  z-index: 1;
+}
+
+.picker-group .picker-list {
+  max-height: none;
+}
+
+.picker-list {
+  margin-top: 8px;
+  max-height: 268px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.picker-item {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-dim);
   font-family: inherit;
-  font-size: 12.5px;
-  padding: 8px 2px;
-  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.metric-btn:hover {
+.picker-item:hover {
+  background: var(--bg-subtle);
   color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
 }
 
-.metric-btn.active {
-  background: linear-gradient(120deg, rgba(63, 208, 201, 0.24), rgba(246, 196, 83, 0.18));
-  color: #fff;
+.picker-item.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text);
+  font-weight: 600;
 }
 
-/* ---------- 「假如它是一个国家」排名卡 ---------- */
+.picker-item .mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--accent-text);
+}
+
+.picker-item.active .mark {
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+}
+
+.picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-gdp {
+  color: var(--text-mute);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.picker-item.active .picker-gdp {
+  color: var(--accent);
+}
+
+/* ---------- 胶囊按钮 ---------- */
+.quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  appearance: none;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.chip:hover {
+  color: var(--text);
+  border-color: var(--accent-border);
+}
+
+.chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.chip.ghost {
+  border-style: dashed;
+}
+
+/* ---------- 右侧杂志感结论卡 ---------- */
+.result {
+  background: var(--bg-panel);
+  border-radius: var(--radius);
+  padding: 2px 2px 6px;
+}
+
+.result.placeholder {
+  color: var(--text-mute);
+  font-size: 13px;
+  padding: 16px;
+}
+
+.result-headline h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.24;
+  letter-spacing: -0.2px;
+  text-wrap: balance;
+}
+
+.result-headline .eq {
+  color: var(--text-mute);
+  font-weight: 400;
+}
+
+.result-headline .count {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+
+.result-sub {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.result-sub strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2×2 可点击反事实名次格 */
 .counterfactual {
-  margin-top: 14px;
-  padding: 12px 12px 10px;
+  margin-top: 12px;
+  padding: 10px 10px 10px;
   border: 1px solid var(--line-soft);
   border-radius: 12px;
-  background: linear-gradient(160deg, rgba(246, 196, 83, 0.08), rgba(63, 208, 201, 0.05));
+  background: var(--bg-card);
 }
 
 .counterfactual h3 {
   margin: 0 0 8px;
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: var(--text-dim);
   font-weight: 500;
 }
@@ -524,38 +1232,54 @@ button:disabled:hover {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 
 .counterfactual li {
-  display: grid;
-  grid-template-columns: 52px 1fr auto;
-  gap: 8px;
-  align-items: baseline;
-  padding: 3px 4px;
-  border-radius: 7px;
+  min-width: 0;
 }
 
-.counterfactual li.current {
-  background: rgba(246, 196, 83, 0.12);
+.cf-tile {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg-panel);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.cf-tile:hover {
+  border-color: var(--accent-border);
+}
+
+.counterfactual li.current .cf-tile {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.cf-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .cf-label {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-mute);
 }
 
-.cf-value {
-  font-size: 12.5px;
-  color: var(--text-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.counterfactual li.current .cf-value {
-  color: var(--text);
-}
-
 .cf-rank {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-mute);
   font-variant-numeric: tabular-nums;
 }
@@ -565,13 +1289,357 @@ button:disabled:hover {
   font-size: 13px;
 }
 
+.cf-value {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-single-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.result-single {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-mute);
+}
+
+.result-single-row .result-single {
+  margin: 0;
+}
+
+.result-single strong {
+  color: var(--teal);
+}
+
+.pk-mini-btn {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.result-meta-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.result-strategy {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-mute);
+  line-height: 1.45;
+}
+
+.meta-info-btn {
+  flex: none;
+  font-size: 11.5px;
+}
+
+.result-variant {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.result-variant .variant-label {
+  font-size: 11.5px;
+  color: var(--text-mute);
+}
+
+/* 内嵌对照口径切换器（2×2 卡片网格） */
+.compare-panel {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.choice-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.choice-list.single {
+  grid-template-columns: 1fr;
+}
+
+.choice {
+  appearance: none;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.choice:hover:not(.static) {
+  border-color: var(--accent-border);
+}
+
+.choice.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.choice.static {
+  cursor: default;
+}
+
+.choice-title {
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.choice-title::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  flex: none;
+}
+
+.choice.active .choice-title::before {
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+}
+
+.choice-preview {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text-mute);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.choice.active .choice-preview {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.choice-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-mute);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle.inline {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.toggle input {
+  appearance: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--toggle-track);
+  border: 1px solid var(--line);
+  position: relative;
+  cursor: pointer;
+  flex: none;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.toggle input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.toggle input:checked {
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+}
+
+.toggle input:checked::after {
+  transform: translateX(14px);
+}
+
+/* 可联动等价清单 */
+.result-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 270px;
+  overflow-y: auto;
+}
+
+.result-list::after,
+.puzzle-pick::after {
+  content: '';
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: 24px;
+  margin-top: -24px;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--fade-bg));
+}
+
+.result-item {
+  display: grid;
+  grid-template-columns: 18px minmax(80px, 1.2fr) minmax(60px, 1fr) 58px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 5px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.result-item:hover,
+.result-item.is-hovered {
+  background: var(--accent-soft);
+}
+
+.result-item .idx {
+  color: var(--text-mute);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.result-item .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.result-item .bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--rank-bar-bg);
+  overflow: hidden;
+}
+
+.result-item .bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-bg), var(--accent-2));
+  transition: width var(--dur) var(--ease);
+}
+
+.result-item .gdp {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-mute);
+}
+
+.result-hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text-mute);
+}
+
+.empty {
+  color: var(--text-mute);
+  font-size: 13px;
+  padding: 10px 2px;
+}
+
+/* 对比的动态效果 */
+.country {
+  transition:
+    fill var(--dur) var(--ease),
+    fill-opacity var(--dur) var(--ease),
+    stroke var(--dur) var(--ease);
+}
+
+.subdivisions path {
+  transition:
+    fill var(--dur) var(--ease),
+    fill-opacity var(--dur) var(--ease);
+}
+
+.sq-cell {
+  transition: transform var(--dur) var(--ease);
+}
+
+.sq-cell rect {
+  transition:
+    width var(--dur) var(--ease),
+    height var(--dur) var(--ease),
+    fill var(--dur) var(--ease);
+}
+
+.sq-label {
+  transition: transform var(--dur) var(--ease);
+}
+
+.app.scrubbing .country,
+.app.scrubbing .subdivisions path,
+.app.scrubbing .result-item .bar-fill,
+.app.scrubbing .sq-cell,
+.app.scrubbing .sq-cell rect {
+  transition: none;
+}
+
 /* ---------- 拼图玩法 ---------- */
 .puzzle {
-  background: var(--bg-panel);
-  border: 1px solid rgba(63, 208, 201, 0.28);
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 1px solid var(--teal-border);
   border-radius: var(--radius);
   padding: 14px;
-  /* 面板是「冒出来」的：它插到侧栏最上面，硬出现会让人以为页面跳了一下 */
   animation: panel-in var(--dur-mid) var(--ease);
 }
 
@@ -586,7 +1654,86 @@ button:disabled:hover {
   }
 }
 
-/* 窄屏上用来点选的国家清单：宽屏用地图点就够，清单先收起来 */
+.puzzle-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.puzzle h3 {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.puzzle-grade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 900;
+  transform: rotate(-8deg);
+  border: 2px solid currentColor;
+  flex: none;
+}
+
+.puzzle-grade.grade-S {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.puzzle-grade.grade-A {
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.puzzle-grade.grade-B {
+  color: #3b82f6;
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.puzzle-grade.grade-C {
+  color: var(--text-mute);
+  background: var(--bg-subtle);
+}
+
+.puzzle-picked-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.puzzle-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--teal-border);
+  background: var(--teal-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.puzzle-pill em {
+  font-style: normal;
+  color: var(--teal);
+  font-weight: 700;
+}
+
+.puzzle-pill i {
+  font-style: normal;
+  opacity: 0.7;
+}
+
 .puzzle-pick,
 .puzzle-pick-hint {
   display: none;
@@ -600,31 +1747,8 @@ button:disabled:hover {
   margin: 8px 0;
 }
 
-/* 卡片里的一句补充说明（指路、补充规则） */
-.play-card-hint {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-mute);
-  font-size: 12px;
-}
-
-/* 危险操作推到行末：重置会清掉全部收集进度，
-   跟「分享护照」并排挨着，扫一眼就会按错。
-   ⚠️ 靠的是 margin-left: auto 把它顶到最右，**不是换行**——
-   同一行，但离「分享」远得不会被误点。 */
-.passport-reset {
-  margin-left: auto;
-}
-
-/* 候选总数：清单在手机上只露 7 行，不说总数用户以为就这几个 */
 .puzzle-pick-count {
   color: var(--text-mute);
-}
-
-.puzzle h3 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  color: var(--text);
 }
 
 .puzzle-meter {
@@ -634,7 +1758,7 @@ button:disabled:hover {
 .puzzle-bar {
   height: 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--rank-bar-bg);
   overflow: hidden;
 }
 
@@ -642,8 +1766,16 @@ button:disabled:hover {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--teal), var(--accent));
+  background: linear-gradient(90deg, var(--teal), var(--accent-bg));
   transition: width var(--dur) var(--ease);
+}
+
+.puzzle-bar.hot span {
+  box-shadow: 0 0 12px var(--accent-bg);
+}
+
+.puzzle-bar.over span {
+  background: var(--accent-2);
 }
 
 .puzzle-nums {
@@ -658,33 +1790,35 @@ button:disabled:hover {
 .puzzle-win {
   margin: 4px 0 10px;
   font-size: 13px;
+  font-weight: 600;
   color: var(--teal);
 }
 
 .puzzle-over {
   margin: 4px 0 10px;
   font-size: 13px;
-  color: #ff8a8a;
+  font-weight: 600;
+  color: var(--danger-text);
 }
 
 .puzzle-best {
-  margin: 2px 0 0;
+  margin: 2px 0 8px;
   font-size: 12px;
   color: var(--text-dim);
 }
 
 .puzzle-daily {
-  margin: 2px 0 6px;
+  margin: 0 0 6px;
   color: var(--accent);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .puzzle-challenge {
   margin: 4px 0 8px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(63, 208, 201, 0.1);
+  background: var(--teal-soft);
   color: var(--teal);
   font-size: 12px;
   line-height: 1.5;
@@ -705,367 +1839,39 @@ button:disabled:hover {
   font-size: 20px;
 }
 
-/* ---------- 年份滑块 ---------- */
-.year-now {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 预测年（IMF WEO 的最后一年是预测值，不是实际值） */
-.year-flag {
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent);
-  background: rgba(246, 196, 83, 0.14);
-  border: 1px solid rgba(246, 196, 83, 0.4);
-  white-space: nowrap;
-}
-
-.year-tools {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* 播放：让年份自己走一遍 */
-.play-btn {
-  padding: 3px 10px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--text-dim);
-  background: var(--bg-panel);
-  border: 1px solid var(--line-soft);
-  border-radius: 999px;
-  cursor: pointer;
-  transition:
-    color var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease),
-    background var(--dur-fast) var(--ease);
-}
-
-.play-btn:hover {
-  color: var(--text);
-  border-color: var(--line);
-}
-
-.play-btn:disabled,
-.play-btn:disabled:hover {
-  color: var(--text-mute);
-  border-color: var(--line-soft);
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.play-btn.on {
-  color: #12182a;
-  background: var(--accent);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-.year-slider {
-  appearance: none;
-  width: 100%;
-  height: 4px;
-  margin: 12px 0 6px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #1d2942, #2c3a5c);
-  outline: none;
-}
-
-/* 键盘操作时得看得见焦点在哪——滑块本身把 outline 去掉了，
-   不补一个 focus 圈，键盘用户根本不知道自己在拨哪一年 */
-.year-slider:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 6px;
-}
-
-.year-slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid #0d1424;
-  cursor: pointer;
-}
-
-.year-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid #0d1424;
-  cursor: pointer;
-}
-
-.year-ticks {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.year-ticks button {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--text-mute);
-  font-family: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 6px;
-  /* 年份刻度也是能点的：高度垫到 32px，鼠标/手指都按得准。
-     窄屏那条 32px 的规则于是成了重复（保留无妨）。 */
-  min-height: 32px;
-}
-
-.year-ticks button:hover {
-  color: var(--accent);
-  background: rgba(246, 196, 83, 0.1);
-}
-
-/* 图注：把「地图上这些颜色」翻译成一句话 */
-.stage-caption {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 0 10px;
-}
-
-.stage-caption p {
-  margin: 0;
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--text-dim);
-}
-
-.map-click-hint {
-  color: var(--text-mute);
-  font-size: 12px;
-}
-
-/* 结论数字：只在窄屏出现（桌面上结果卡就在旁边，不必重复一遍） */
-.caption-lead {
-  display: none;
-}
-
-@media (max-width: 1080px) {
-  /* 结论数字提到图注最前面：手机上结果卡在首屏之外，
-     首屏要能一眼看到「等于多少」 */
-  .caption-lead {
-    display: block;
-    color: var(--accent);
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 0.2px;
-    margin-bottom: 2px;
-  }
-
-  /* 提示另起一行：跟图注那句人话挤在一行时，
-     中文断行会把「国家」劈成两半（「点地图上的国 / 家可以…」），读着像错字。 */
-  .map-click-hint {
-    display: block;
-    margin-top: 2px;
-  }
-}
-
-.stage-caption .chip {
-  flex: none;
-}
-
-/* ---------- 对照口径（每项直接写出结果） ---------- */
-.choice-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 10px;
-}
-
-.choice {
-  appearance: none;
-  /* 一行一条：左边是口径名（带单选点），右边直接写出结果。
-     以前每个口径占两行，四条就是八行——那面文字墙比结论还重。 */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  column-gap: 10px;
-  width: 100%;
-  text-align: left;
-  padding: 8px 11px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-dim);
-  font-family: inherit;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-
-.choice:hover {
-  background: rgba(255, 255, 255, 0.045);
-}
-
-.choice.active {
-  background: rgba(246, 196, 83, 0.1);
-  border-color: rgba(246, 196, 83, 0.32);
-}
-
-.choice.static {
-  cursor: default;
-}
-
-.choice-title {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-/* 口径列表以前看着像一段说明文字，不像能点的。
-   前面加一颗「单选点」，选中的那颗填上颜色——点不点得出来，一眼就知道。 */
-.choice-title::before {
-  content: '';
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--line);
-  vertical-align: 1px;
-  transition:
-    background var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease);
-}
-
-.choice.active .choice-title::before {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.choice-preview {
-  display: block;
-  margin-top: 0;
-  font-size: 12px;
-  color: var(--text-mute);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.choice.active .choice-preview {
-  color: var(--accent);
-}
-
-.choice-hint {
-  display: block;
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--text-mute);
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--text-dim);
-  cursor: pointer;
-  user-select: none;
-}
-
-/* 放在口径列表下面、直接可见的开关 */
-.toggle.inline {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-soft);
-}
-
-/* ---------- 年份条：单独一块，放在结论卡下面 ---------- */
-.year-panel {
-  padding: 12px 13px 13px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.022);
-}
-
-.year-panel .picker-head {
-  margin-bottom: 9px;
-}
-
-/* ---------- 换换口味 ---------- */
-.quick-panel .picker-head {
-  margin-bottom: 8px;
-}
-
-.toggle input {
-  appearance: none;
-  width: 32px;
-  height: 18px;
-  border-radius: 999px;
-  background: #1b2540;
-  border: 1px solid var(--line);
-  position: relative;
-  cursor: pointer;
-  flex: none;
-  transition: background var(--dur-fast) var(--ease);
-}
-
-.toggle input::after {
-  content: '';
+/* 彩带撒花 */
+.confetti-burst {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -10px;
+  width: 8px;
   height: 12px;
-  border-radius: 50%;
-  background: var(--text-mute);
-  transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+  border-radius: 2px;
+  animation: confetti-fall 1.4s var(--ease) forwards;
 }
 
-.toggle input:checked {
-  background: rgba(246, 196, 83, 0.28);
-  border-color: rgba(246, 196, 83, 0.5);
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(220px) rotate(320deg);
+  }
 }
 
-.toggle input:checked::after {
-  transform: translateX(14px);
-  background: var(--accent);
-}
-
-.result-strategy {
-  margin: 6px 0 0;
-  font-size: 11.5px;
-  color: var(--text-mute);
-}
-
-.result-variant {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.result-variant .variant-label {
-  font-size: 11.5px;
-  color: var(--text-mute);
-}
-
-/* ---------- 两个目标对比 ---------- */
+/* ---------- 两个目标对比 & 擂台 0 门槛开打 ---------- */
 .target-compare {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--line-soft);
 }
 
@@ -1075,14 +1881,41 @@ button:disabled:hover {
   color: var(--text);
 }
 
-.tc-rows li {
+.tc-head {
   display: grid;
-  /* ⚠️ **四列**：每行有四个内容（指标名 / 左值 / 右值 / 谁胜）。
-     以前只写三列，那个「谁胜」被挤到第二行，
-     六个指标就撑成近两屏——手机上要点很久才看完全部指标。 */
   grid-template-columns: 58px 1fr 1fr 22px;
   gap: 6px;
   align-items: baseline;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.tc-score {
+  display: grid;
+  grid-template-columns: 58px 1fr 1fr 22px;
+  gap: 6px;
+  align-items: baseline;
+  margin: 0 0 4px;
+}
+
+.tc-num {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-mute);
+  line-height: 1.15;
+}
+
+.tc-num.win {
+  color: var(--accent);
+}
+
+.tc-verdict {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
 .tc-rows {
@@ -1092,12 +1925,16 @@ button:disabled:hover {
 }
 
 .tc-rows li {
+  display: grid;
+  grid-template-columns: 58px 1fr 1fr 22px;
+  gap: 6px;
+  align-items: baseline;
   padding: 3px 0;
   border-radius: 6px;
 }
 
 .tc-rows li.current {
-  background: rgba(246, 196, 83, 0.08);
+  background: var(--accent-soft);
 }
 
 .tc-label {
@@ -1111,51 +1948,100 @@ button:disabled:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.tc-val.win {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .tc-gap {
-  /* ⚠️ 放在**第 4 列**（跟着比分那两列的右边）：
-     以前写 `grid-column: 2 / span 2`，正好压在两个数值下面，
-     只能另起一行——六个指标就撑成近两屏。
-     ⚠️ 第 4 列是**定宽 22px**（见上面 .tc-rows li 的 grid-template-columns），
-     不是 auto：写名字会溢出这一列，而不是把两列数值挤窄。 */
   grid-column: 4;
   white-space: nowrap;
   font-size: 11px;
   color: var(--text-mute);
-  /* ⚠️ 以前有 padding-left: 64px（那时它横跨两列、要缩进）。
-     现在它自己一列，缩进只会把面板撑宽、把数值挤窄。 */
-  margin-top: -2px;
+}
+
+.tc-a {
+  color: var(--teal);
+}
+
+.tc-b {
+  color: var(--source-2);
+}
+
+.bracket-vs-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bracket-pick-card {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg-panel);
+}
+
+.bracket-pick-card h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.bracket-rivals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.rival-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-card);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.rival-btn:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.rival-btn.random {
+  border-style: dashed;
+}
+
+.rival-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.rival-name {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.rival-val {
+  font-size: 11.5px;
+  color: var(--text-mute);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 排行榜 ---------- */
-.rank-holder {
-  overflow-y: auto;
-  max-height: 620px;
-}
-
-/* 榜单底部的渐隐：「再显示 N 名」那个按钮在滚动区末尾，
-   不给提示的话，榜尾贴着卡片下沿，看起来像排行到这儿就结束了。 */
-.rank-holder::after {
-  content: '';
-  display: block;
-  position: sticky;
-  bottom: 0;
-  height: 30px;
-  margin-top: -30px;
-  pointer-events: none;
-  background: linear-gradient(transparent, rgba(9, 14, 26, 0.92));
-}
-
 .ranking {
-  /* 一行的高度：行高写死，行才能用 translateY 精确落位（排行追逐靠它） */
   --row-h: 34px;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
-/* 排行追逐：每行绝对定位，位置由 transform 决定。
-   换指标/换年份时名次变了，transform 变 → 浏览器把行滑到新位置，
-   条形同时滑到新长度，一眼能看出「谁追上了谁」。 */
 .rank-rows {
   position: relative;
   width: 100%;
@@ -1168,7 +2054,6 @@ button:disabled:hover {
   right: 0;
   height: var(--row-h);
   display: grid;
-  /* 名次 | 名字 | 条形（末端挂着数值）| ≈ N 国 | 备注 */
   grid-template-columns: 40px minmax(84px, 140px) 1fr auto auto;
   align-items: center;
   gap: 10px;
@@ -1189,18 +2074,15 @@ button:disabled:hover {
 }
 
 .rank-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-subtle);
   color: var(--text);
 }
 
 .rank-row.is-selected {
-  /* ⚠️ 选中行用**参照物色**（青），不用琥珀色：
-     琥珀色在这个视图里已经表示「这次对照出来的对象」，
-     选中行再用琥珀色描边，两种含义撞在一起，图例就白解释了。 */
-  background: rgba(63, 208, 201, 0.1);
-  border-color: rgba(63, 208, 201, 0.45);
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .rank-idx {
@@ -1214,7 +2096,6 @@ button:disabled:hover {
   gap: 4px;
 }
 
-/* 名次变化：动画让你看见行在动，这个标记告诉你动了多少 */
 .rank-delta {
   font-style: normal;
   font-size: 9.5px;
@@ -1230,7 +2111,6 @@ button:disabled:hover {
   color: var(--accent-2);
 }
 
-/* 「≈ N 国」：这个项目自己的说法——这个省/州相当于多少个国家加起来 */
 .rank-equiv {
   padding: 1px 7px;
   font-size: 11px;
@@ -1239,10 +2119,9 @@ button:disabled:hover {
   white-space: nowrap;
   border: 1px solid var(--line-soft);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-subtle);
 }
 
-/* 没有这个数时别留个空药丸（看着像一条横杠） */
 .rank-equiv:empty {
   padding: 0;
   border: none;
@@ -1257,8 +2136,6 @@ button:disabled:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  /* 右对齐：名字贴着条形起点，这是「追赶图」的老规矩，
-     眼睛从名字扫到条形，不用在中间找缝 */
   text-align: right;
 }
 
@@ -1269,16 +2146,15 @@ button:disabled:hover {
   font-style: normal;
   font-weight: 400;
   color: var(--text-mute);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--bg-subtle);
   border-radius: 999px;
 }
 
-/* 条形：数值挂在末端，所以右边要留出一段空位给它 */
 .rank-bar {
   position: relative;
   height: 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.055);
+  background: var(--rank-bar-bg);
   padding-right: 104px;
 }
 
@@ -1287,40 +2163,20 @@ button:disabled:hover {
   display: block;
   height: 100%;
   border-radius: 999px;
-  /* 条形也做成有体积的：上面受光、下面压暗，再加一道底部投影 */
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0) 46%),
-    linear-gradient(90deg, #3a5f9e, #5d8fd8);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 2px 5px rgba(0, 0, 0, 0.45);
-  opacity: 0.9;
-  /* ⚠️ 这个过渡是「追赶」的一半：条形不长动画，数字滚动就没人看得出在变 */
+  background: linear-gradient(90deg, var(--rank-other-start), var(--rank-other-end));
   transition:
     width var(--dur) var(--ease),
     background var(--dur-mid) var(--ease);
 }
 
-/* 这次对照出来的对象 = 地图上的「等价对象」配色 */
 .rank-row.is-matched .rank-fill {
-  opacity: 1;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 46%),
-    linear-gradient(90deg, var(--accent), #d59a2c);
+  background: linear-gradient(90deg, var(--accent-bg), var(--accent-2));
 }
 
-/* 当前选中的那个 = 地图上的「参照物」配色 */
 .rank-row.is-selected .rank-fill {
-  opacity: 1;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 46%),
-    linear-gradient(90deg, #2aa39d, var(--teal));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 2px 8px rgba(63, 208, 201, 0.32);
+  background: linear-gradient(90deg, var(--teal), #14b8a6);
 }
 
-/* 数值挂在条形末端：条形长长，它就跟着往右走 */
 .rank-value {
   position: absolute;
   left: 100%;
@@ -1331,7 +2187,6 @@ button:disabled:hover {
   font-variant-numeric: tabular-nums;
   color: var(--text);
   white-space: nowrap;
-  /* 换指标时数值轻轻跳一下：量纲整个变了，「滚」会像卡带，跳一下更诚实也更好看 */
   animation: rank-pop var(--dur-mid) var(--ease);
 }
 
@@ -1340,7 +2195,6 @@ button:disabled:hover {
     opacity: 0.2;
     transform: translateY(-50%) translateX(-7px);
   }
-
   to {
     opacity: 1;
     transform: translateY(-50%) translateX(0);
@@ -1354,7 +2208,6 @@ button:disabled:hover {
   text-align: right;
 }
 
-/* 排行范围筛选：国家与省/州排在同一张榜上，要能分开看 */
 .rank-filters {
   display: flex;
   gap: 6px;
@@ -1366,56 +2219,37 @@ button:disabled:hover {
   font: inherit;
   font-size: 12.5px;
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-subtle);
   border: 1px solid var(--line-soft);
   border-radius: 999px;
   cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
-}
-
-.rank-filters button:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.08);
 }
 
 .rank-filters button.is-on {
-  color: var(--text);
-  font-weight: 600;
-  background: rgba(63, 208, 201, 0.16);
-  border-color: rgba(63, 208, 201, 0.5);
+  color: var(--teal);
+  font-weight: 700;
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
 }
 
-/* 榜很长，往下翻 */
 .rank-more {
   margin-top: 8px;
   padding: 8px;
   font: inherit;
   font-size: 12.5px;
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-subtle);
   border: 1px solid var(--line-soft);
   border-radius: 8px;
   cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
 }
 
-.rank-more:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* 切了范围之后，被筛掉的那个选中项要说明它去哪了 */
 .rank-hint {
   margin: 0 0 8px;
   padding: 7px 10px;
   font-size: 12px;
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-subtle);
   border: 1px solid var(--line-soft);
   border-radius: 8px;
 }
@@ -1427,11 +2261,6 @@ button:disabled:hover {
   pointer-events: none;
 }
 
-/* 方形图换指标时格子滑到新位置。
-   ⚠️ 位置走 <g> 的 transform、尺寸走 rect 的几何属性——这两个都是能被过渡的
-   CSS 属性。浏览器不支持几何属性时只是不动画，图形本身照常渲染（尺寸还有
-   属性兜底），不会画坏。
-   ⚠️ transform-origin 必须显式写 0 0：SVG 元素的默认原点跟 HTML 不同。 */
 .sq-cell,
 .sq-label {
   transform-origin: 0 0;
@@ -1457,10 +2286,7 @@ button:disabled:hover {
   align-items: start;
 }
 
-.bracket-vs {
-  min-width: 0;
-}
-
+.bracket-vs,
 .bracket-tree {
   min-width: 0;
 }
@@ -1469,92 +2295,26 @@ button:disabled:hover {
   font-size: 12.5px;
   font-weight: 600;
   paint-order: stroke;
-  stroke: rgba(8, 12, 22, 0.85);
   stroke-width: 3px;
   stroke-linejoin: round;
 }
 
-/* 名字后面那个小号的数值 */
 .bracket-value {
   font-size: 10.5px;
   font-weight: 400;
-  fill: var(--text-mute);
 }
 
 .bracket-caption {
   font-size: 11.5px;
-  fill: var(--text-mute);
-}
-
-/* 两边的表头：比分和各项都要能对上「谁是哪一列」 */
-.tc-head {
-  display: grid;
-  /* ⚠️ **四列**，跟下面的数据行用同一套列宽：
-     表头只有三个内容时，两边的列宽跟数据行对不上，
-     「广东省」那个表头会比它下面的数值偏 9px。 */
-  grid-template-columns: 58px 1fr 1fr 22px;
-  gap: 6px;
-  align-items: baseline;
-  padding-bottom: 5px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--line-soft);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.tc-score {
-  display: grid;
-  /* 跟表头、数据行用同一套列宽，比分才落在各自的名字下面 */
-  grid-template-columns: 58px 1fr 1fr 22px;
-  gap: 6px;
-  align-items: baseline;
-  margin: 0 0 4px;
-}
-
-.tc-num {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--text-mute);
-  line-height: 1.15;
-}
-
-.tc-num.win {
-  color: var(--accent);
-}
-
-.tc-verdict {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--text-dim);
-}
-
-.tc-val.win {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.tc-a {
-  color: var(--teal);
-}
-
-.tc-b {
-  color: var(--source-2);
-}
-
-.target-compare h3 em {
-  font-style: normal;
-  color: var(--text-mute);
-  font-size: 12px;
-  margin: 0 2px;
 }
 
 /* ---------- 面积剪影对照 ---------- */
 .silhouette {
   margin: 12px 0 0;
-  padding: 10px 10px 8px;
+  padding: 10px;
   border: 1px solid var(--line-soft);
   border-radius: 12px;
-  background: rgba(8, 12, 22, 0.55);
+  background: var(--bg-card);
 }
 
 .silhouette-panels {
@@ -1565,7 +2325,7 @@ button:disabled:hover {
 
 .silhouette-svg {
   width: 100%;
-  height: 132px;
+  height: 128px;
   display: block;
 }
 
@@ -1598,424 +2358,21 @@ button:disabled:hover {
 }
 
 .silhouette .dot.gold {
-  background: var(--accent);
-}
-
-/* ---------- 选择器 ---------- */
-.picker-groups {
-  margin-top: 10px;
-  max-height: 300px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-right: 4px;
-}
-
-.picker-group-title {
-  font-size: 11.5px;
-  color: var(--text-mute);
-  padding: 2px 4px 4px;
-  position: sticky;
-  top: 0;
-  background: var(--bg-panel);
-  z-index: 1;
-}
-
-.picker-group .picker-list {
-  max-height: none;
-}
-.picker {
-  background: var(--bg-panel);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  padding: 14px 14px 10px;
-}
-
-.picker-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.picker-head h2 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.picker-hint {
-  margin: 4px 0 10px;
-  color: var(--text-mute);
-  font-size: 12px;
-}
-
-/* 历史数据加载失败：这不是「正在等」，得让用户看见 */
-.year-error {
-  color: #ff9a9a;
-}
-
-.link-btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--text-mute);
-  font-size: 12px;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font-family: inherit;
-}
-
-.link-btn:hover {
-  color: var(--text);
-}
-
-.search {
-  width: 100%;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #0a1120;
-  color: var(--text);
-  font-family: inherit;
-  font-size: 13px;
-  outline: none;
-}
-
-.search:focus {
-  border-color: rgba(246, 196, 83, 0.5);
-  box-shadow: 0 0 0 3px rgba(246, 196, 83, 0.12);
-}
-
-.picker-list {
-  margin-top: 10px;
-  max-height: 268px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-right: 4px;
-}
-
-.picker-list::-webkit-scrollbar {
-  width: 8px;
-}
-
-.picker-list::-webkit-scrollbar-thumb {
-  background: #1d2942;
-  border-radius: 8px;
-}
-
-.picker-item {
-  appearance: none;
-  display: grid;
-  grid-template-columns: 18px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 9px;
-  border-radius: 9px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-dim);
-  font-family: inherit;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.picker-item:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-}
-
-.picker-item.active {
-  background: rgba(246, 196, 83, 0.12);
-  border-color: rgba(246, 196, 83, 0.35);
-  color: #fff;
-}
-
-.picker-item .mark {
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  border: 1px solid var(--line);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: #17110a;
-}
-
-.picker-item.active .mark {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.picker-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picker-gdp {
-  color: var(--text-mute);
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-}
-
-.picker-item.active .picker-gdp {
-  color: var(--accent);
-}
-
-.quick-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.chip {
-  appearance: none;
-  font-family: inherit;
-  font-size: 12px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--bg-card);
-  color: var(--text-dim);
-  cursor: pointer;
-}
-
-.chip:hover {
-  color: var(--text);
-  border-color: rgba(246, 196, 83, 0.4);
-}
-
-.chip.active {
-  background: rgba(246, 196, 83, 0.16);
-  border-color: rgba(246, 196, 83, 0.45);
-  color: #fff;
-}
-
-.chip.ghost {
-  border-style: dashed;
-}
-
-/* ---------- 结果 ---------- */
-.result {
-  background: var(--bg-panel);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  padding: 16px;
-}
-
-.result.placeholder {
-  color: var(--text-mute);
-  font-size: 13px;
-}
-
-/* 结论是这一页的主角：字要够大、行距要够紧，
-   数字用等宽数字（tabular-nums）才不会滚动时左右跳 */
-.result-headline h1 {
-  margin: 0;
-  font-size: 25px;
-  line-height: 1.24;
-  letter-spacing: -0.2px;
-  text-wrap: balance;
-}
-
-.result-headline .eq {
-  color: var(--text-mute);
-  font-weight: 400;
-}
-
-.result-headline .count {
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.5px;
-}
-
-.result-sub {
-  margin: 6px 0 0;
-  color: var(--text-dim);
-  font-size: 13px;
-}
-
-.result-sub strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.result-single {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--text-mute);
-}
-
-.result-single strong {
-  color: var(--teal);
-}
-
-.result-list {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-/* 滚动区底部的渐隐：告诉用户「下面还有」。
-   ⚠️ 以前这些区域都是硬切：结果清单最后一行切一半看着像渲染坏了；
-   而真正能改结论的东西（指标/年份/口径、候选国家、榜单剩下的名次）全在下面，
-   用户不知道有，就等于没有。渐隐是最低成本的那句「往下看」。 */
-.result-list::after,
-.puzzle-pick::after {
-  content: '';
-  display: block;
-  position: sticky;
-  bottom: 0;
-  height: 26px;
-  margin-top: -26px;
-  pointer-events: none;
-  background: linear-gradient(transparent, var(--bg-panel));
-}
-
-.result-item {
-  display: grid;
-  /* 名字是这一行里最要紧的信息（「特立尼达和多巴哥」这种长名会被截断，
-     所以名字占得多一点，条形让位——条形只是辅助）。
-     ⚠️ 但条形也不能被挤成 2~5px 的装饰（实测桌面端就是这个宽度，
-     「由小到大」的排序读不出比例）——给它留够 64px。 */
-  grid-template-columns: 18px minmax(80px, 1.2fr) minmax(64px, 1fr) 58px;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--text-dim);
-}
-
-.result-item .idx {
-  color: var(--text-mute);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.result-item .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-}
-
-.result-item .bar {
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  overflow: hidden;
-}
-
-.result-item .bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  /* 跟排行榜的条形一样，做出一点体积 */
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 50%),
-    linear-gradient(90deg, var(--accent), var(--accent-2));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 1px 3px rgba(0, 0, 0, 0.4);
-}
-
-/* ── 对比的动态效果 ──
-   换指标、换口径、换年份时，结果不该「啪」地一下换掉。
-   条形从旧长度滑到新长度，地图上的高亮从旧颜色淡到新颜色——
-   「它变了」这件事本身就是要让人看出来的。
-   ⚠️ 这里的规则**始终生效**，关不关由末尾那段全局兜底决定：
-   系统说「别动」就全站别动，但用户可以在页面上手动打开（.motion-on），
-   那一刻这些过渡就回来了——**动效归用户选，不只归系统选**。
-   ⚠️ 导出不受影响：export.ts 注入的 SVG_STYLE 里写着 .country { transition: none }，
-   导出的 PNG 永远是终态，不会拍到过渡中间的颜色。 */
-.result-item .bar-fill {
-  transition: width var(--dur) var(--ease);
-}
-
-.country {
-  transition:
-    fill var(--dur) var(--ease),
-    fill-opacity var(--dur) var(--ease),
-    stroke var(--dur) var(--ease);
-}
-
-.subdivisions path {
-  transition:
-    fill var(--dur) var(--ease),
-    fill-opacity var(--dur) var(--ease);
-}
-
-/* 方形图：格子从旧位置滑到新位置 */
-.sq-cell {
-  transition: transform var(--dur) var(--ease);
-}
-
-.sq-cell rect {
-  transition:
-    width var(--dur) var(--ease),
-    height var(--dur) var(--ease),
-    fill var(--dur) var(--ease);
-}
-
-/* ⚠️ **拖年份滑块时要把过渡关掉**。
-   过渡是 0.55s，滑块每走一格地图就换一次颜色——
-   开着过渡，颜色永远追不上滑块，地图看着是「糊」的，滑块像卡住了。
-   所以：按住拖动期间（.app.scrubbing）颜色立刻跟手，
-   松手后（点刻度、换指标、换地方）再恢复过渡。
-   ⚠️ 减动效时这条不生效也无妨——那时候本来就没有过渡。 */
-.app.scrubbing .country,
-.app.scrubbing .subdivisions path,
-.app.scrubbing .result-item .bar-fill,
-.app.scrubbing .sq-cell,
-.app.scrubbing .sq-cell rect {
-  transition: none;
-}
-
-.sq-label {
-  transition: transform var(--dur) var(--ease);
-}
-
-.result-item .gdp {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-mute);
-}
-
-.result-hint {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--text-mute);
-}
-
-.empty {
-  color: var(--text-mute);
-  font-size: 13px;
-  padding: 10px 2px;
+  background: var(--accent-bg);
 }
 
 /* ---------- 地球 ---------- */
 .globe-wrap {
   position: relative;
   width: 100%;
-  height: min(74vh, 760px);
+  height: min(64vh, 660px);
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 18px;
   overflow: hidden;
   border: 1px solid var(--line-soft);
-  background: radial-gradient(circle at 50% 45%, #101a33 0%, #05070f 70%);
+  background: var(--globe-bg);
   box-shadow: var(--shadow);
 }
 
@@ -2033,53 +2390,47 @@ button:disabled:hover {
   font-size: 12px;
   color: var(--text-mute);
   pointer-events: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--topbar-bg);
 }
 
-@media (max-width: 1080px) {
-  /* 手机上地球容器有 74vh 高，右下角那句「拖动旋转」落在首屏之外，
-     用户根本不知道球能转，整个视图退化成一张不会动的图片。
-     → 容器矮一点，提示挪到左上角（第一眼就看得见）。 */
-  .globe-wrap {
-    height: min(56vh, 760px);
-  }
-
-  .globe-tip {
-    right: auto;
-    left: 14px;
-    bottom: auto;
-    top: 12px;
-  }
-}
-
-/* ---------- 页脚 ---------- */
+/* ---------- 页脚（图例 + 动效 + 口径弹窗按钮） ---------- */
 .stage-footer {
-  padding: 12px 26px 20px;
+  padding: 8px 22px 12px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   border-top: 1px solid var(--line-soft);
 }
 
 .legend {
   display: flex;
-  gap: 18px;
+  gap: 16px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-size: 12px;
   color: var(--text-dim);
 }
 
-/* 「动效」开关是设置项，不是图例——用一条竖线把它跟色块分开，
-   否则读者会把它当成第四个图例项。 */
 .legend-item.motion-item {
-  margin-left: 4px;
+  margin-left: 2px;
   padding-left: 12px;
   border-left: 1px solid var(--line-soft);
+}
+
+.legend-item.motion-item:first-child {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .swatch {
@@ -2089,7 +2440,6 @@ button:disabled:hover {
   display: inline-block;
 }
 
-/* 动效开关：系统关了动画时，用户还能在页面上自己打开 */
 .motion-item .toggle {
   gap: 6px;
   font-size: 12px;
@@ -2102,42 +2452,82 @@ button:disabled:hover {
   color: var(--text-mute);
 }
 
+.sources-trigger {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sources-trigger:hover {
+  color: var(--text);
+  border-color: var(--teal-border);
+}
+
+/* ---------- 数据来源与口径浮层弹窗 ---------- */
+.sources-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(8, 14, 26, 0.56);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.sources-modal {
+  width: min(640px, 100%);
+  max-height: 82vh;
+  overflow-y: auto;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-pop);
+  animation: panel-in var(--dur-fast) var(--ease);
+}
+
+.sources-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sources-modal-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.sources-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .sources {
   margin: 0;
-  font-size: 11.5px;
-  color: var(--text-mute);
+  font-size: 12.5px;
+  color: var(--text-dim);
   line-height: 1.7;
+}
+
+.sources strong {
+  color: var(--text);
 }
 
 .sources a {
   color: var(--teal);
 }
 
-.sources-details > summary {
-  cursor: pointer;
-  font-size: 11.5px;
-  color: var(--text-mute);
-  list-style: none;
-  user-select: none;
-}
-
-.sources-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.sources-details > summary::before {
-  content: '▸ ';
-}
-
-.sources-details[open] > summary::before {
-  content: '▾ ';
-}
-
-.sources-details > summary:hover {
-  color: var(--text-dim);
-}
-
-/* ---------- 其它 ---------- */
+/* ---------- 提示与加载 ---------- */
 .loading {
   color: var(--text-mute);
   padding: 60px;
@@ -2150,12 +2540,13 @@ button:disabled:hover {
   transform: translateX(-50%);
   padding: 10px 18px;
   border-radius: 999px;
-  background: rgba(12, 18, 32, 0.95);
+  background: var(--toast-bg);
+  color: var(--toast-text);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-pop);
   font-size: 13px;
   cursor: pointer;
-  z-index: 50;
+  z-index: 70;
   animation: toast-in var(--dur-mid) var(--ease);
 }
 
@@ -2164,16 +2555,12 @@ button:disabled:hover {
     opacity: 0;
     transform: translateX(-50%) translateY(10px);
   }
-
   to {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
 }
 
-/* 退场：沉下去一点 + 淡出。
-   ⚠️ 直接卸载是「啪」地一下消失，页面看着像抖了一下。
-   进场与退场是一对：进来浮上来，出去沉下去。 */
 .toast.out {
   animation: toast-out var(--dur-fast) var(--ease) forwards;
 }
@@ -2185,10 +2572,6 @@ button:disabled:hover {
   }
 }
 
-/* 加载指示：一个小圆环在转。
-   ⚠️ 只动 transform（合成器跑），不碰 width/height——每帧重排会拖垮页面。
-   ⚠️ 减动效时它会停在一个角度上，看着像个坏掉的圈——那时直接不画，
-      旁边的文字已经说清楚在加载什么了。 */
 .spinner {
   display: inline-block;
   width: 11px;
@@ -2217,20 +2600,13 @@ button:disabled:hover {
   }
 }
 
-/* 「系统关了动画」那条：点一下就打开动效 */
 .motion-toast {
   bottom: 78px;
   max-width: min(92vw, 620px);
   padding-right: 46px;
-  border-color: rgba(63, 208, 201, 0.5);
-  color: var(--text);
+  border-color: var(--teal-border);
 }
 
-.motion-toast:hover {
-  background: rgba(20, 30, 52, 0.98);
-}
-
-/* 不想开动效的人也得能把提示关掉——不能只留「点这里打开」一条路 */
 .motion-toast-close {
   position: absolute;
   top: 50%;
@@ -2243,7 +2619,8 @@ button:disabled:hover {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-mute);
+  color: inherit;
+  opacity: 0.75;
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -2251,116 +2628,151 @@ button:disabled:hover {
 }
 
 .motion-toast-close:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
+  opacity: 1;
 }
 
-/* 玩视图的侧栏只留指标，其余对照工具收起（年份在 Higher/Lower 卡片里） */
-.sidebar.play-sidebar .compare-panel,
-.sidebar.play-sidebar .year-panel,
-.sidebar.play-sidebar .picker,
-.sidebar.play-sidebar .quick-panel,
-.sidebar.play-sidebar .result,
-.sidebar.play-sidebar .puzzle {
-  display: none;
-}
-
-/* ---------- 玩法 ---------- */
+/* ---------- 玩法大厅与小游戏 ---------- */
 .stage-inner.play-stage {
-  /* 玩法大厅在宽屏上只有四张卡，靠上摆的话下面空一大片。
-     `safe center`：有富余就垂直居中，内容比一屏长时回到顶部对齐
-     （普通 center 会把超出的顶部裁掉）。 */
   justify-content: safe center;
   align-items: stretch;
-  /* 玩法内容比一屏长：让舞台内容区自己滚，别钻到页脚底下 */
   overflow-y: auto;
+  padding-top: 22px;
 }
 
 .play-hub {
   width: 100%;
-  max-width: 1080px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 4px 0 12px;
+  padding: 4px 0 18px;
 }
+
 .play-hub-head {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
+
 .play-kicker {
   display: block;
   font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 800;
 }
+
 .play-hub-head h2 {
-  margin: 4px 0 4px;
-  font-size: 24px;
+  margin: 4px 0;
+  font-size: 25px;
 }
+
 .play-hub-head p {
   margin: 0;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 13.5px;
 }
+
 .play-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
+
 .play-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 180px;
-  padding: 16px;
+  min-height: 196px;
+  padding: 18px;
   border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, rgba(17, 26, 46, 0.92), rgba(13, 20, 36, 0.94));
+  border-radius: 16px;
+  background: var(--bg-panel);
   box-shadow: var(--shadow);
 }
-/* 四张卡排成 2×2。
-   ⚠️ 每日挑战原本横跨整行，可卡里的文字只占左边约 1/4，
-   右半张空着——四张卡并排看像排版出错，空白还把「主卡」的感觉冲淡了。 */
-.play-card.daily,
-.play-card.passport-card {
-  grid-column: auto;
+
+.play-card-art {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  width: 148px;
+  height: 98px;
+  opacity: 0.14;
+  pointer-events: none;
 }
+
+.passport-card-stamp {
+  position: absolute;
+  right: 16px;
+  top: 44px;
+  padding: 4px 10px;
+  border: 2px solid var(--teal);
+  border-radius: 6px;
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  opacity: 0.18;
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
 .play-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
+
 .play-card h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
 }
+
 .play-card-sub,
 .play-card-note {
   margin: 0;
   color: var(--text-dim);
   font-size: 12.5px;
   line-height: 1.5;
+  max-width: 92%;
 }
+
+.play-card-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
 .play-badge {
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(63, 208, 201, 0.12);
+  background: var(--teal-soft);
   color: var(--teal);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
+
+.play-badge.hot {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .play-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: auto;
+  position: relative;
+  z-index: 1;
 }
+
 .play-hint {
   color: var(--text-mute);
   font-size: 12px;
 }
+
 .play-scoreline {
   display: flex;
   align-items: center;
@@ -2368,20 +2780,24 @@ button:disabled:hover {
   color: var(--text-dim);
   font-size: 12.5px;
 }
+
 .play-scoreline strong {
   color: var(--accent);
   font-size: 15px;
 }
+
 .score-bar {
   display: inline-flex;
   gap: 3px;
 }
+
 .score-bar i {
   width: 12px;
   height: 12px;
   border-radius: 3px;
-  background: #243252;
+  background: var(--line);
 }
+
 .score-bar i.on {
   background: var(--teal);
 }
@@ -2390,31 +2806,36 @@ button:disabled:hover {
   width: 100%;
   max-width: 900px;
   margin: 0 auto;
-  padding: 18px;
+  padding: 20px;
   border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  background: linear-gradient(180deg, rgba(17, 26, 46, 0.94), rgba(10, 16, 29, 0.96));
+  border-radius: 16px;
+  background: var(--bg-panel);
   box-shadow: var(--shadow);
 }
+
 .play-game-head {
   display: flex;
   align-items: flex-start;
   gap: 12px;
   margin-bottom: 12px;
 }
+
 .play-game-head > div {
   flex: 1;
   min-width: 0;
 }
+
 .play-game-head h2 {
   margin: 3px 0 2px;
   font-size: 22px;
 }
+
 .play-sub {
   margin: 0;
   color: var(--text-dim);
   font-size: 12.5px;
 }
+
 .hl-year {
   display: flex;
   align-items: center;
@@ -2422,14 +2843,23 @@ button:disabled:hover {
   color: var(--text-dim);
   font-size: 12px;
 }
+
 .hl-year select {
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--bg-panel);
+  background: var(--bg-card);
   color: var(--text);
   font-family: inherit;
 }
+
+.hl-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
 .hl-meta {
   display: flex;
   align-items: center;
@@ -2438,9 +2868,16 @@ button:disabled:hover {
   color: var(--text-dim);
   font-size: 13px;
 }
+
 .hl-meta b {
   color: var(--accent);
 }
+
+.streak-hot {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .hl-cards {
   position: relative;
   display: grid;
@@ -2448,13 +2885,16 @@ button:disabled:hover {
   gap: 14px;
   margin: 8px 0 14px;
 }
+
 .hl-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  min-height: 150px;
-  padding: 16px;
+  min-height: 164px;
+  padding: 18px;
   text-align: left;
   color: var(--text);
   background: var(--bg-card);
@@ -2466,59 +2906,83 @@ button:disabled:hover {
     border-color var(--dur-fast) var(--ease),
     background var(--dur-fast) var(--ease);
 }
+
+.hl-card-bg {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 170px;
+  height: 110px;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
 .hl-card:hover:not(:disabled) {
   transform: translateY(-2px);
-  border-color: rgba(246, 196, 83, 0.5);
-  background: rgba(246, 196, 83, 0.06);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
+
 .hl-card.picked {
   border-color: var(--accent);
 }
+
 .hl-card.win {
   border-color: var(--teal);
-  box-shadow: 0 0 0 1px rgba(63, 208, 201, 0.25);
+  box-shadow: 0 0 0 2px var(--teal-soft);
 }
+
 .hl-card.lose {
   opacity: 0.55;
 }
+
 .hl-card:disabled {
   opacity: 1;
   cursor: default;
 }
+
 .hl-card.lose:disabled {
   opacity: 0.55;
 }
+
 .hl-kind {
   font-size: 11px;
   color: var(--text-mute);
 }
+
 .hl-name {
-  font-size: 20px;
+  font-size: 21px;
   line-height: 1.25;
 }
+
 .hl-value {
   margin-top: auto;
-  font-size: 16px;
+  font-size: 17px;
+  font-weight: 800;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+
 .hl-hint {
   font-size: 11.5px;
   color: var(--text-mute);
 }
+
 .hl-vs {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  padding: 3px 7px;
+  padding: 4px 9px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--bg);
+  background: var(--bg-panel);
   color: var(--text-mute);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
+
 .blind-shape {
   display: flex;
   align-items: center;
@@ -2528,23 +2992,26 @@ button:disabled:hover {
   padding: 8px;
   border: 1px solid var(--line-soft);
   border-radius: 12px;
-  background: radial-gradient(circle at 50% 40%, #16233d, #0a1120);
+  background: var(--blind-bg);
 }
+
 .shape-silhouette {
   width: 100%;
   max-height: 250px;
 }
+
 .shape-silhouette path {
-  fill: #5f8fe8;
-  stroke: #bcd4ff;
+  fill: var(--silhouette-fill);
+  stroke: var(--silhouette-stroke);
   stroke-width: 0.8;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
 }
+
 .blind-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
 .blind-option {
   min-height: 44px;
   padding: 8px 12px;
@@ -2555,60 +3022,71 @@ button:disabled:hover {
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease),
-    border-color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
+
 .blind-option:hover:not(:disabled) {
-  border-color: rgba(246, 196, 83, 0.5);
-  background: rgba(246, 196, 83, 0.06);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
+
 .blind-option:disabled {
   opacity: 1;
   cursor: default;
 }
+
 .blind-option.correct {
   border-color: var(--teal);
-  background: rgba(63, 208, 201, 0.12);
+  background: var(--teal-soft);
   color: var(--teal);
+  font-weight: 700;
 }
+
 .blind-option.wrong {
   border-color: var(--accent-2);
-  background: rgba(239, 77, 77, 0.1);
-  color: #ff9a9a;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
+
 .blind-result {
   margin: 0 12px 0 0;
-  color: #ff9a9a;
+  color: var(--danger-text);
   font-size: 13px;
 }
+
 .blind-result.ok {
   color: var(--teal);
+  font-weight: 700;
 }
+
 .passport-percent {
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--accent);
 }
+
 .passport-bar {
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: #1b2740;
+  background: var(--rank-bar-bg);
   overflow: hidden;
 }
+
 .passport-bar > span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--teal), var(--accent));
+  background: linear-gradient(90deg, var(--teal), var(--accent-bg));
   transition: width var(--dur) var(--ease);
 }
+
 .passport-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin: 12px 0 8px;
 }
+
 .passport-tab {
   padding: 5px 10px;
   border: 1px solid var(--line);
@@ -2619,41 +3097,44 @@ button:disabled:hover {
   font-size: 12px;
   cursor: pointer;
 }
+
 .passport-tab.active {
-  border-color: rgba(246, 196, 83, 0.5);
-  background: rgba(246, 196, 83, 0.1);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
   color: var(--accent);
+  font-weight: 700;
 }
+
 .passport-tab b {
   margin-left: 6px;
   font-weight: 600;
 }
+
 .passport-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
   max-height: 380px;
   overflow-y: auto;
   padding: 2px;
 }
+
 .passport-tile {
   position: relative;
-  min-height: 42px;
-  padding: 6px 7px;
+  min-height: 46px;
+  padding: 7px 8px;
   text-align: left;
   border: 1px dashed var(--line);
-  border-radius: 8px;
-  background: rgba(13, 20, 36, 0.5);
+  border-radius: 9px;
+  background: var(--bg-card);
   color: var(--text-mute);
   font-family: inherit;
   font-size: 11.5px;
   cursor: pointer;
   overflow: hidden;
 }
-.passport-tile span {
-  /* ⚠️ 名字要能读完：「新疆维吾尔自治区」截成「新疆维吾尔自…」就没法认了。
-     护照是拿来数「去过哪些地方」的，名字认不出就没意义——
-     所以这里换成两行截断（-webkit-line-clamp），而不是一行省略号。 */
+
+.passport-tile-name {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -2662,126 +3143,101 @@ button:disabled:hover {
   line-height: 1.25;
   word-break: break-all;
 }
+
 .passport-tile.on {
   border-style: solid;
-  border-color: rgba(63, 208, 201, 0.55);
-  background: rgba(63, 208, 201, 0.1);
+  border-color: var(--teal-border);
+  background: var(--teal-soft);
   color: var(--text);
+  font-weight: 600;
 }
+
 .passport-tile.current {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* 复古斜盖邮戳 */
 .passport-stamp {
   position: absolute;
-  right: 5px;
-  bottom: 2px;
-  color: var(--teal);
+  right: 4px;
+  bottom: 3px;
+  padding: 0 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
   font-style: normal;
-  font-size: 10px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--teal);
+  transform: rotate(-10deg);
+  opacity: 0.9;
 }
 
+.passport-grid.group-cn .passport-stamp {
+  color: #dc3f28;
+}
+.passport-grid.group-us .passport-stamp {
+  color: #2563eb;
+}
+.passport-grid.group-eu .passport-stamp {
+  color: var(--teal);
+}
+.passport-grid.group-jp .passport-stamp {
+  color: #7c3aed;
+}
+.passport-grid.group-world .passport-stamp {
+  color: var(--accent);
+}
+
+.passport-reset {
+  margin-left: auto;
+}
+
+/* ---------- 窄屏响应式（≤1080px 平板 & 手机） ---------- */
 @media (max-width: 1080px) {
-  /* 窄屏是「一列从上到下」：页面该多长就多长，让它自己滚 */
   .app {
     height: auto;
   }
 
   .layout {
     grid-template-columns: 1fr;
-    /* 窄屏是「一列从上到下」：行高由内容决定，页面自己滚 */
     grid-template-rows: auto;
   }
 
   .sidebar {
-    border-right: 0;
-    border-bottom: 1px solid var(--line-soft);
-  }
-
-  /* 手机上先给地图，再给结论，然后是「换个地方 / 玩一局」这些出口，
-     最后才是指标、年份这些工具——结论后面紧跟着「接下来玩什么」 */
-  .stage {
-    order: -1;
-  }
-
-  .sidebar > .result,
-  .sidebar > .puzzle {
-    order: 0;
-  }
-
-  /* 手机上「选自己的地方」也是核心动作：紧接结论，排在换口味与微调工具前面 */
-  .sidebar > .picker {
-    order: 1;
-  }
-
-  .sidebar > .quick-panel {
-    order: 2;
-  }
-
-  .sidebar > .strategy {
-    order: 3;
-  }
-
-  .sidebar > .compare-panel {
-    order: 4;
-  }
-
-  .sidebar > .year-panel {
-    order: 5;
-  }
-
-  .stage-inner {
-    padding: 12px 12px 4px;
-  }
-
-  .map-holder {
-    padding: 6px;
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+    padding: 14px 14px 30px;
   }
 
   .topbar {
-    padding: 12px 14px;
+    padding: 10px 14px;
+    gap: 8px;
   }
 
-  /* 顶栏是吸顶的，窄屏下实测约 161px（390×844 那一档；高度由内容流决定，CSS 里没写死）。
-     滚到结论卡 / 拼图面板（`scrollIntoView`）时要给它让出顶栏的高度，
-     否则元素顶到视口上沿、整个标题藏在顶栏底下——
-     拼图面板的「凑一凑：××」标题、结论卡的首行都会看不见。
-     185px 比顶栏实测高多留一点余量，别写成跟顶栏一样的数。 */
-  .result,
-  .puzzle,
-  .picker,
-  .play-hub,
-  .play-game {
-    scroll-margin-top: 185px;
-  }
-
-  /* 手机上：标题跟「复制链接 / 分享」挤在同一行，
-     两组分段按钮另起一行——顶栏从 220px 压到 161px 左右 */
   .brand {
     order: 0;
     flex: 1 1 auto;
   }
 
-  .header-actions {
-    order: 1;
-  }
-
-  .controls {
-    order: 2;
-  }
-
   .brand h1 {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   .brand p {
     display: none;
   }
 
+  .header-actions {
+    order: 1;
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+
   .controls {
+    order: 2;
     width: 100%;
-    flex-direction: column;
-    align-items: stretch;
     gap: 8px;
   }
 
@@ -2789,70 +3245,110 @@ button:disabled:hover {
     flex: 1 1 auto;
   }
 
-  /* 一行一组：方向一行、视图一行、分享一行，别东一个西一个 */
-  .controls .segmented button {
+  .segmented button {
     flex: 1;
+    padding: 6px 8px;
+    font-size: 12px;
+    min-height: 32px;
   }
 
-  .header-actions {
-    justify-content: flex-end;
-    /* ⚠️ 靠右对齐要靠 margin-left:auto，不只是 justify-content：
-       窄屏（≤400px）装不下时这两个按钮会换到第二行，
-       只写 justify-content 的话它们会贴左边排，
-       分享菜单也就跟着从屏幕左边溢出去了（实测 -6px）。 */
+  .play-entry-btn {
+    min-height: 32px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .command-bar {
+    padding: 10px 14px 2px;
+  }
+
+  .picker-trigger,
+  .mode-swap-btn {
+    min-height: 34px;
+    font-size: 12.5px;
+  }
+
+  .metric-btn {
+    min-height: 32px;
+    padding: 5px 9px;
+  }
+
+  .caption-lead {
+    display: block;
+    color: var(--accent);
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    margin-bottom: 2px;
+  }
+
+  .map-click-hint {
+    display: block;
+    margin-top: 2px;
+  }
+
+  .stage-inner {
+    padding: 8px 12px 6px;
+  }
+
+  .map-holder {
+    padding: 6px;
+  }
+
+  .timeline-dock {
+    margin: 4px 12px 8px;
+    padding: 10px 12px;
+  }
+
+  .timeline-main {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .timeline-track-wrap {
+    order: 2;
+    flex: 1 0 100%;
+  }
+
+  .timeline-gif-btn {
     margin-left: auto;
   }
 
-  .segmented button {
-    padding: 6px 10px;
-    font-size: 12px;
-    /* 触摸设备上也得按得准 */
-    min-height: 32px;
+  .year-slider {
+    height: 22px;
+    margin: 4px 0 2px;
+    background: linear-gradient(90deg, var(--slider-track), var(--slider-track)) center / 100% 4px no-repeat;
   }
 
-  .stage-footer {
-    padding: 10px 14px 18px;
-  }
-
-  /* 触摸设备上的可点区域不能太小：实测手机上年份刻度只有 19px 高、
-     小圆片只有 27px，手指按不准。下面这些一律垫到 32px 以上
-     （滑块是唯一的例外：它垫到 22px，轨道仍是 4px 细带，见下）。 */
   .year-ticks button {
     min-height: 32px;
-    padding: 6px 6px;
+    padding: 6px 5px;
   }
 
-  .chip {
-    min-height: 32px;
-    padding: 6px 12px;
-  }
-
-  .play-btn {
+  .chip,
+  .play-btn,
+  .primary-btn,
+  .ghost-btn,
+  .sources-trigger,
+  .rank-filters button,
+  .passport-tab,
+  .hl-year select,
+  .pk-mini-btn,
+  .meta-info-btn {
     min-height: 32px;
   }
 
   .link-btn {
-    display: inline-block;
-    padding: 9px 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
   }
 
-  /* 年份滑块本身只有 4px 高，手指抓不住——把可点区域垫到 22px，
-     轨道画在正中间的一条 4px 细带（看起来跟桌面版一样） */
-  .year-slider {
-    height: 22px;
-    margin: 4px 0 2px;
-    background: linear-gradient(90deg, #1d2942, #2c3a5c) center / 100% 4px no-repeat;
-  }
-
-  /* 文字链接在手机上也给点余量，别只有一行字那么高 */
   .sources a {
     display: inline-block;
-    /* ⚠️ 4px 只有 28px 高，手指按不准；32px 是底线 */
-    padding: 7px 0;
+    padding: 6px 0;
   }
 
-  /* 开关：本体是 32×18 的小药丸，label 才是真正能点的地方——
-     两边都垫一下，手指不用瞄准那个小圆点。 */
   .toggle {
     min-height: 32px;
   }
@@ -2873,22 +3369,21 @@ button:disabled:hover {
     transform: translateX(18px);
   }
 
-  /* 排行筛选按钮也垫到 32px */
-  .rank-filters button {
-    min-height: 32px;
-    padding: 8px 12px;
+  .stage-footer {
+    padding: 10px 14px 16px;
   }
 
-  /* 玩法里的两个小控件：护照的分组页签、Higher/Lower 的年份下拉。
-     ⚠️ 以前这条只写在 ≤560px 里，平板（768 / 834）上还是 27px 高——
-     平板也是手指点的，规则得跟着「是不是触摸尺寸」走，不是跟着「多窄」走。 */
-  .passport-tab,
-  .hl-year select {
-    min-height: 32px;
+  .globe-wrap {
+    height: min(56vh, 660px);
   }
 
-  /* 对阵树在窄屏会被压成一团看不清的字：给它一个最小宽度，
-     宽度不够就左右滑动看（图本身不动，手指滑动即可）。 */
+  .globe-tip {
+    right: auto;
+    left: 12px;
+    bottom: auto;
+    top: 12px;
+  }
+
   .bracket-row {
     grid-template-columns: 1fr;
   }
@@ -2901,26 +3396,34 @@ button:disabled:hover {
   .bracket-tree .map-svg {
     min-width: 620px;
   }
+
+  .result,
+  .puzzle,
+  .play-hub,
+  .play-game {
+    scroll-margin-top: 170px;
+  }
+
+  .picker-popover {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 116px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 128px);
+    overflow-y: auto;
+  }
 }
 
 @media (max-width: 560px) {
-  .metric-options {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  /* ⚠️ **窄屏（≤560px 这条规则）**：品牌名 + 「复制链接 / 分享」挤不进一行，
-     按钮会掉到第二行，顶栏从 161px 涨到 223px（360×760 实测）——
-     每屏先被导航吃掉 1/4，地图和结论都被挤下去。
-     把按钮做紧凑一点，一行就放得下（121 + 178 + 10 + 28 = 337 < 360）。
-     ⚠️ **紧凑 ≠ 变小**：高度必须留 32px（手指按得准的下限），
-     压到 28px 审计就会报「小目标」——宽度让给字号，高度守住。 */
   .topbar {
-    gap: 10px;
+    gap: 8px;
   }
 
   .header-actions .ghost-btn,
   .header-actions .primary-btn {
-    padding: 8px 10px;
+    padding: 6px 9px;
     font-size: 12px;
     min-height: 32px;
   }
@@ -2931,18 +3434,29 @@ button:disabled:hover {
     min-height: 32px;
   }
 
-  .bracket-row {
-    grid-template-columns: 1fr;
+  .segmented button {
+    white-space: nowrap;
+    padding: 6px 5px;
+    font-size: 11.5px;
   }
 
-  /* 手机上地图只有 200 来像素高，标注缩到 4px 根本不是字，是噪点。
-     名字在下面的结果清单里都有，这里直接不画。 */
+  .play-entry-btn {
+    white-space: nowrap;
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+
+  /* 窄屏顶栏精简文字：复制链接留在分享菜单里，顶栏留给主题和分享 */
+  .copy-link-btn,
+  .theme-label {
+    display: none;
+  }
+
   .map-label,
   .sq-label {
     display: none;
   }
 
-  /* 手机上拼图点不中地图（国家小到 3px），换成一份能点的清单 */
   .puzzle-map-hint {
     display: none;
   }
@@ -2955,52 +3469,46 @@ button:disabled:hover {
     display: flex;
   }
 
-  /* 手机上：图注一行、按钮另起一行 */
-  .stage-caption {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+  .metric-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
   }
 
-  /* 图例原来是「一条可以横向滑的带子」（nowrap + overflow-x）。
-     结果「动效」开关被推到屏幕外——手机上没有滚动条提示，
-     用户根本不知道那儿还有一个开关，而那个开关是规则 #29 要的：
-     动效归用户自己选，不能只归系统选。所以改成换行：
-     三个色块在第一行，开关落到第二行，看得见也点得着。 */
+  .discovery-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .discovery-row .chip {
+    flex: none;
+  }
+
   .legend {
     flex-wrap: wrap;
-    row-gap: 10px;
+    row-gap: 8px;
   }
 
   .legend-item {
     flex: none;
   }
 
-  .controls {
-    gap: 6px;
-  }
-
-  /* 「比大国家」的 preview 会列出十个名字：手机上放回上下两行，
-     否则 auto 列把标题挤成竖排、文字还会冲出卡片（360/390/430 实测）。 */
-  .choice {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .choice-preview {
-    text-align: left;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    margin-top: 2px;
-  }
-
-  /* 玩法：手机上全部单列，卡片和选项不挤 */
-  .play-cards {
+  .choice-list,
+  .counterfactual ul,
+  .bracket-rivals {
     grid-template-columns: 1fr;
   }
 
-  .play-card.daily,
-  .play-card.passport-card {
-    grid-column: auto;
+  .play-cards,
+  .hl-cards,
+  .blind-options {
+    grid-template-columns: 1fr;
+  }
+
+  .hl-vs {
+    display: none;
   }
 
   .play-game {
@@ -3011,46 +3519,14 @@ button:disabled:hover {
     flex-wrap: wrap;
   }
 
-  .play-game-head h2 {
-    font-size: 18px;
-  }
-
-  .play-hub-head h2 {
-    font-size: 20px;
-  }
-
-  .hl-cards {
-    grid-template-columns: 1fr;
-  }
-
-  .hl-vs {
-    display: none;
-  }
-
-  .hl-name {
-    font-size: 17px;
-  }
-
-  .blind-options {
-    grid-template-columns: 1fr;
-  }
-
-  .passport-grid {
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-    max-height: 320px;
-  }
-
   .result-headline h1 {
-    font-size: 19px;
+    font-size: 19.5px;
   }
 
-  /* 手机上结果清单别占太多地方：滚一下就能看完 */
   .result-list {
-    max-height: 200px;
+    max-height: 210px;
   }
 
-  /* 排行条形在窄屏会被挤成 0 宽——榜就只剩一列数字，没意义了。
-     改成两行：上面是名次 / 名字 / 数值 / 备注，下面整行是条形。 */
   .ranking {
     --row-h: 52px;
   }
@@ -3071,7 +3547,6 @@ button:disabled:hover {
 
   .rank-name {
     grid-area: name;
-    /* 手机上名字独占一行，不必再右对齐去贴条形 */
     text-align: left;
   }
 
@@ -3095,10 +3570,7 @@ button:disabled:hover {
   }
 }
 
-/* ── 动效开关 ──
-   用户在页脚把动效关掉：全站动效一律停（这条不看系统）。
-   ⚠️ `!important` 是必须的：它要压过各处 transition 的优先级。
-   ⚠️ 时长给 0.01ms 而不是 0：0 会让依赖 transitionend 的逻辑收不到事件。 */
+/* ── 动效开关 ── */
 .app.motion-off *,
 .app.motion-off *::before,
 .app.motion-off *::after {
@@ -3108,10 +3580,6 @@ button:disabled:hover {
   scroll-behavior: auto !important;
 }
 
-/* ── 减少动态效果：系统开了这个开关 ──
-   系统说「别动」时全站都不动；但这只是默认值——
-   页脚的「动效」开关打开后，.motion-on 一加，下面这条就不匹配了，动画回来。
-   动效归用户选，不只归系统选。 */
 @media (prefers-reduced-motion: reduce) {
   .app:not(.motion-on) *,
   .app:not(.motion-on) *::before,

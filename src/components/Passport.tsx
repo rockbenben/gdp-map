@@ -95,7 +95,7 @@ export function Passport({ groups, passport, selectedIds, onSelect, onReset, onS
       </div>
 
       {group ? (
-        <div className="passport-grid">
+        <div className={`passport-grid group-${group.key}`}>
           {group.items.map((item) => {
             const on = collectedSet.has(item.id);
             const current = selectedIds.includes(item.id);
@@ -108,10 +108,10 @@ export function Passport({ groups, passport, selectedIds, onSelect, onReset, onS
                 aria-pressed={on}
                 onClick={() => onSelect(item.id, item.kind)}
               >
-                <span>{item.zh}</span>
+                <span className="passport-tile-name">{item.zh}</span>
                 {on ? (
                   <i className="passport-stamp" aria-hidden="true">
-                    ✓
+                    <span>已访</span>
                   </i>
                 ) : null}
               </button>

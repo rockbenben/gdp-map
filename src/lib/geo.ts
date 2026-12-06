@@ -1,4 +1,6 @@
 import { geoArea, geoCentroid, geoGraticule10, geoPath, geoNaturalEarth1, geoConicEqualArea } from 'd3-geo';
+import { getThemePalette } from './theme';
+import type { Theme } from './theme';
 import type { GeoFeature, FeatureCollection } from './types';
 
 /** 两个颜色之间线性插值（支持 #rgb / #rrggbb / rgb()） */
@@ -31,6 +33,11 @@ export const PALETTE = {
   /** 第二个参照物用的颜色（两个地方对比时要能分清谁是谁） */
   source2: '#a78bfa'
 };
+
+/** 按当前主题返回地图色板 */
+export function getMapPalette(theme: Theme = 'light') {
+  return getThemePalette(theme);
+}
 
 export function createWorldProjection(width: number, height: number) {
   return geoNaturalEarth1().fitExtent(

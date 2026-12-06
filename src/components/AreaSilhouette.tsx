@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { geoEqualEarth, geoPath } from 'd3-geo';
+import { getThemePalette } from '../lib/theme';
+import type { Theme } from '../lib/theme';
 import type { GeoFeature } from '../lib/types';
 
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
   targetArea?: string;
   width?: number;
   height?: number;
+  theme?: Theme;
 }
 
 /**
@@ -28,8 +31,10 @@ export function AreaSilhouette({
   sourceArea,
   targetArea,
   width = 320,
-  height = 190
+  height = 190,
+  theme = 'light'
 }: Props) {
+  const palette = getThemePalette(theme);
   const layout = useMemo(() => {
     if (!source || !target) return null;
 
@@ -64,10 +69,10 @@ export function AreaSilhouette({
     <figure className="silhouette">
       <div className="silhouette-panels">
         <svg viewBox={`0 0 ${width / 2} ${height}`} className="silhouette-svg">
-          <path d={layout.sourcePath(source as never) ?? ''} fill="#3fd0c9" fillOpacity={0.85} stroke="#0a1120" strokeWidth={0.6} />
+          <path d={layout.sourcePath(source as never) ?? ''} fill={palette.source} fillOpacity={0.85} stroke={palette.silhouetteStroke} strokeWidth={0.7} />
         </svg>
         <svg viewBox={`${width / 2} 0 ${width / 2} ${height}`} className="silhouette-svg">
-          <path d={layout.targetPath(target as never) ?? ''} fill="#f6c453" fillOpacity={0.85} stroke="#0a1120" strokeWidth={0.6} />
+          <path d={layout.targetPath(target as never) ?? ''} fill={palette.matchedLow} fillOpacity={0.9} stroke={palette.silhouetteStroke} strokeWidth={0.7} />
         </svg>
       </div>
       <figcaption>

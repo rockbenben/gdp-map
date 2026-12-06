@@ -96,7 +96,7 @@ await shot('bracket', '/?sel=CN-410000,CN-440000&view=bracket', { height: 1000 }
 await shot('puzzle', '/?sel=CN-410000', {
   selector: '.puzzle',
   before: async (page) => {
-    await page.locator('.chip', { hasText: '玩一局' }).click();
+    await page.locator('.discovery-row .chip', { hasText: '玩一局' }).click();
     await page.waitForSelector('.puzzle', { timeout: 10000 });
     for (const id of ['KOR', 'PER']) {
       await page.locator(`.map-holder svg .countries path[data-id="${id}"]`).click({ force: true });
