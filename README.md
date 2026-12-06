@@ -119,7 +119,7 @@
   <img src="docs/preview-mobile.png" width="240" alt="手机首屏">
 </div>
 
-<sub>截图由 `npm run screenshots` 从当前构建自动生成，界面一改就重跑一次。</sub>
+<sub>截图由 `npm run screenshots` 从当前构建生成。</sub>
 
 ## 怎么用
 

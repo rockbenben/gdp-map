@@ -1549,6 +1549,30 @@ try {
   await page.waitForSelector('.target-compare', { timeout: 5000 });
   check('擂台单选时推荐对手并一键开打', rivalCount >= 3 && (await page.locator('.target-compare').isVisible()), `${rivalCount} 个对手`);
 
+  for (const [query, expected] of [
+    ['sel=JPN&rival=US-06', 'CN-440000'],
+    ['mode=world-to-region&sel=CN-410000&rival=JPN', 'USA']
+  ]) {
+    await page.goto(`${BASE}/?view=bracket&${query}`, { waitUntil: 'networkidle' });
+    await page.waitForFunction((id) => new URLSearchParams(location.search).get('sel') === id, expected, { timeout: 10000 });
+    await page.locator('.bracket-pick-card').waitFor({ state: 'visible', timeout: 10000 });
+    const params = new URL(page.url()).searchParams;
+    check('擂台分享链接的主选与方向不匹配时，回退到该方向的默认对象',
+      params.get('sel') === expected && !params.has('rival'), page.url());
+  }
+
+  for (const query of ['sel=CN-410000&rival=JP-13', 'sel=CN-410000,JP-13']) {
+    await page.goto(`${BASE}/?view=bracket&${query}`, { waitUntil: 'networkidle' });
+    const slider = page.locator('.year-slider');
+    await page.waitForSelector('.year-slider:enabled', { timeout: 15000 });
+    const hint = await page.locator('.timeline-dock .picker-hint').innerText();
+    const min = await slider.getAttribute('min');
+    const max = await slider.getAttribute('max');
+    check('河南省对东京都时，年份提示说明双方仅在 2023 年可同年对比',
+      min === '2023' && max === '2023' &&
+      /河南省与东京都可按同年数据对比的年份只有 2023 年/.test(hint), hint);
+  }
+
   for (const [metric, label] of [['gdpPc', '人均 GDP'], ['density', 'GDP 密度']]) {
     await page.goto(`${BASE}/?sel=CN-410000&view=bracket&m=${metric}`, { waitUntil: 'networkidle' });
     const rival = page.locator('.rival-btn').first();

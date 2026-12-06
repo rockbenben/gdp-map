@@ -629,8 +629,12 @@ export default function App() {
     return additive ? picked : picked.slice(0, 1);
   }, [selected, sourcePool, additive]);
   const bracketSource = sourceSelected[0];
-  const bracketOpponent = bracketRivalId && bracketRivalId !== bracketSource?.id
+  // 分享链接的主选对象可能与对照方向不匹配。等它落到当前池子里再配对。
+  const bracketOpponent = bracketSource && bracketSource.id === selected[0] && bracketRivalId && bracketRivalId !== bracketSource.id
     ? regionById.get(bracketRivalId) ?? countryById.get(bracketRivalId)
+    : undefined;
+  const bracketYearOpponent = view === 'bracket'
+    ? bracketOpponent ?? (sourceSelected.length === 2 ? sourceSelected[1] : undefined)
     : undefined;
 
   // 选过的参照物自动进经济护照
@@ -695,7 +699,7 @@ export default function App() {
       const fallback = Number(dataset?.meta.defaultYear ?? yearToText);
       return playableYears.includes(fallback) ? [fallback] : [playableYears[playableYears.length - 1]];
     }
-    const targets = view === 'bracket' && bracketOpponent ? [sourceSelected[0], bracketOpponent] : sourceSelected;
+    const targets = bracketYearOpponent ? [sourceSelected[0], bracketYearOpponent] : sourceSelected;
     const sets = targets.map((r) => new Set(r.years));
     // 年份清单是 GDP 口径；换成人口/人均/密度时，那一年可能没有这个指标的值。
     // 用完整序列再验一遍，避免「年份能选、结论是 0」。
@@ -714,8 +718,7 @@ export default function App() {
   }, [
     playableYears,
     sourceSelected,
-    view,
-    bracketOpponent,
+    bracketYearOpponent,
     isRegionMode,
     regionPoolSize,
     objectById,
@@ -756,8 +759,14 @@ export default function App() {
     if (!historyReady || historyError || !sourceSelected.length || !selectableYears.length) return null;
     const all = Number(yearToText) - Number(yearFromText) + 1;
     if (selectableYears.length >= all) return null;
-    const names = sourceSelected.map((r) => r.zh).join('、');
     const ranges = yearRanges(selectableYears);
+    if (bracketYearOpponent) {
+      const pair = `${sourceSelected[0].zh}与${bracketYearOpponent.zh}`;
+      return selectableYears.length === 1
+        ? `${pair}可按同年数据对比的年份只有 ${ranges} 年`
+        : `${pair}可按同年数据对比的年份为 ${ranges} 年`;
+    }
+    const names = sourceSelected.map((r) => r.zh).join('、');
     // 世界 → 地方：限制来自省/州那一侧（目标国家本身有 1960–2025 的数据）
     if (!isRegionMode) {
       const ok = [...regionPoolSize.entries()]
@@ -777,6 +786,7 @@ export default function App() {
     return `${names}的数据是 ${ranges} 年（更早的年份没有省/州统计），所以年份只能选这些年`;
   }, [
     sourceSelected,
+    bracketYearOpponent,
     selectableYears,
     yearFromText,
     yearToText,
